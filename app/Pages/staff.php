@@ -51,6 +51,7 @@ $staff = $stmt->fetch();
 if (!$staff || !password_verify($password, $staff['password'])) {
     $pdo->prepare("INSERT INTO activity_log (staff_id, action, description, ip_address) VALUES (NULL, 'login_failed', 'Percobaan login gagal', ?)")
         ->execute([$clientIp]);
+    rate_limit_record($pdo, 'login_failed', $clientIp);
     redirect_to_staff_portal('ID pengguna atau kata sandi salah.');
 }
 
