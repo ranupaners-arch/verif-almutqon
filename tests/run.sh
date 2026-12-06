@@ -72,6 +72,7 @@ for _ in $(seq 1 60); do
     sleep 1
 done
 php "${ROOT}/tests/db_setup.php" init
+php "${ROOT}/app/Database/migrate.php"
 
 php -d sendmail_path=/bin/true -S "127.0.0.1:${APP_PORT}" -t "${ROOT}/public" >"${VERIF_TEST_APP_LOG:-/dev/null}" 2>&1 &
 PHP_PID=$!
@@ -83,3 +84,4 @@ done
 php "${ROOT}/tests/contract_test.php"
 php "${ROOT}/tests/dashboard_test.php"
 php "${ROOT}/tests/staf_test.php"
+php "${ROOT}/tests/migrate_test.php"
