@@ -32,7 +32,7 @@ if (mb_strlen($q) > 255 || mb_strlen($action) > 100) {
 $where = [];
 $params = [];
 if ($q !== '') {
-    $where[] = '(l.description LIKE ? OR s.nama_lengkap LIKE ? OR sa.display_name LIKE ?)';
+    $where[] = '(l.description ILIKE ? OR s.nama_lengkap ILIKE ? OR sa.display_name ILIKE ?)';
     $like = '%' . $q . '%';
     $params = [$like, $like, $like];
 }

@@ -147,7 +147,7 @@ $stmt->execute(["tidak-ada-{$suffix}@example.test"]);
 check('lupa password: email tak terdaftar tidak membuat token', (int) $stmt->fetchColumn() === 0 && $r['status'] === 200);
 
 $token = bin2hex(random_bytes(32));
-$expires = (new DateTimeImmutable('+30 minutes', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d H:i:s');
+$expires = (new DateTimeImmutable('+30 minutes', new DateTimeZone('Asia/Jakarta')))->format('c');
 $pdo->prepare('DELETE FROM password_resets WHERE email = ?')->execute(["ms-{$suffix}@example.test"]);
 $pdo->prepare('INSERT INTO password_resets (email, token, expires_at) VALUES (?, ?, ?)')->execute(["ms-{$suffix}@example.test", hash('sha256', $token), $expires]);
 check('reset: token sah menampilkan form', !str_contains(web('GET', '/reset_password.php?token=' . $token)['body'], 'Token tidak valid'));

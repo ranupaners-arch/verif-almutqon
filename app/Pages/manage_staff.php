@@ -87,7 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !verify_csrf()) {
                 $msg_type = 'success';
             } catch (PDOException $e) {
                 error_log('Menambah staff gagal: ' . $e->getMessage());
-                $msg = ($e->getCode() == 23000) ? 'NIP/email sudah terdaftar!' : 'Gagal menambahkan staff. Silakan coba lagi.';
+                $msg = ($e->getCode() === '23505') ? 'NIP/email sudah terdaftar!' : 'Gagal menambahkan staff. Silakan coba lagi.';
                 $msg_type = 'error';
             }
         }
@@ -166,7 +166,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !verify_csrf()) {
                 $msg_type = 'error';
             } else {
                 try {
-                    $pdo->prepare("UPDATE staff SET is_active = NOT is_active WHERE id = ?")->execute([$id]);
+                    $pdo->prepare("UPDATE staff SET is_active = 1 - is_active WHERE id = ?")->execute([$id]);
                     $pdo->prepare("INSERT INTO activity_log (staff_id, action, description, ip_address) VALUES (?, 'staff_toggle', ?, ?)")
                         ->execute([$staff_id, "Mengubah status aktif staff: {$sasaran['nama_lengkap']} (ID: $id)", $_SERVER['REMOTE_ADDR']]);
                     $msg = 'Status akses staff berhasil diubah!';
@@ -222,7 +222,7 @@ if (isset($_SESSION['manage_msg'])) {
     unset($_SESSION['manage_msg'], $_SESSION['manage_msg_type']);
 }
 
-$staff_list = $pdo->query("SELECT * FROM staff ORDER BY is_active DESC, role DESC, nama_lengkap ASC")->fetchAll();
+$staff_list = $pdo->query("SELECT * FROM staff ORDER BY is_active DESC, CASE role WHEN 'staff' THEN 3 WHEN 'admin' THEN 2 ELSE 1 END DESC, nama_lengkap ASC")->fetchAll();
 
 // Navigasi
 $pageTitle = 'Manajemen Staff';

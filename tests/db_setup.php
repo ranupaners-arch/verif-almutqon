@@ -14,7 +14,7 @@ if (PHP_SAPI !== 'cli') {
 function test_pdo(): PDO
 {
     $dsn = sprintf(
-        'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
+        'pgsql:host=%s;port=%s;dbname=%s',
         getenv('DB_HOST'),
         getenv('DB_PORT'),
         getenv('DB_DATABASE')

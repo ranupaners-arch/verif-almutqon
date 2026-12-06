@@ -176,7 +176,7 @@ if ($action === 'create') {
 }
 
 // ------------------------------------------------------- revoke / restore ---
-$tokenIn = trim((string) ($input['token'] ?? ''));
+$tokenIn = strtolower(trim((string) ($input['token'] ?? '')));
 $noIn = trim((string) ($input['no_surat'] ?? ''));
 if ($tokenIn !== '' && (!ctype_xdigit($tokenIn) || strlen($tokenIn) !== 64)) {
     api_respond(400, ['success' => false, 'message' => 'Format token tidak valid.']);

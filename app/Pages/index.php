@@ -1,7 +1,7 @@
 <?php
 require dirname(__DIR__) . '/Bootstrap.php';
 
-$token = trim((string) ($_GET['token'] ?? ''));
+$token = strtolower(trim((string) ($_GET['token'] ?? '')));
 $code = strtoupper(trim((string) ($_GET['code'] ?? '')));
 $dokumen = null;
 $is_valid = false;

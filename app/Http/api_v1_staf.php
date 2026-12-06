@@ -253,9 +253,9 @@ if ($action === 'upsert') {
     try {
         // Password acak tak diketahui siapa pun; aktivasi via reset oleh direktur/admin.
         $hash = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
-        $pdo->prepare('INSERT INTO staff (nip, nama_lengkap, jabatan, email, password, role, is_active, almutqon_user_id) VALUES (?,?,?,?,?,?,?,?)')
-            ->execute([$nip, $nama, $jabatan, $email, $hash, $role, $aktif, $link]);
-        $newId = (int) $pdo->lastInsertId();
+        $insert = $pdo->prepare('INSERT INTO staff (nip, nama_lengkap, jabatan, email, password, role, is_active, almutqon_user_id) VALUES (?,?,?,?,?,?,?,?) RETURNING id');
+        $insert->execute([$nip, $nama, $jabatan, $email, $hash, $role, $aktif, $link]);
+        $newId = (int) $insert->fetchColumn();
         $pdo->prepare('INSERT INTO activity_log (staff_id, system_actor_id, action, dokumen_id, description, ip_address) VALUES (NULL, ?, \'staff_add\', NULL, ?, ?)')
             ->execute([$svcId, 'Menambah staff via API v1: ' . $nip, $ip]);
     } catch (\Throwable $t) {

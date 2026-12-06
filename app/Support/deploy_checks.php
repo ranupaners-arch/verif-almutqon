@@ -37,7 +37,7 @@ function deploy_checks(?PDO $pdo): array
 
     // --- Runtime --------------------------------------------------------
     $add(PHP_VERSION_ID >= 80100, 'Versi PHP >= 8.1', 'Versi PHP ' . PHP_VERSION);
-    $add(extension_loaded('pdo_mysql'), 'Ekstensi pdo_mysql', 'pdo_mysql tidak termuat');
+    $add(extension_loaded('pdo_pgsql'), 'Ekstensi pdo_pgsql', 'pdo_pgsql tidak termuat');
     $add(extension_loaded('fileinfo'), 'Ekstensi fileinfo', 'fileinfo tidak termuat — validasi unggah PDF gagal');
     $add(extension_loaded('mbstring'), 'Ekstensi mbstring', 'mbstring tidak termuat — pemrosesan teks beraccent bermasalah');
     $add(ini_get('upload_max_filesize') !== '', 'upload_max_filesize diatur', 'Batas bawaan server: ' . ini_get('upload_max_filesize'));
@@ -92,20 +92,20 @@ function deploy_checks(?PDO $pdo): array
         $add(false, 'Koneksi database', 'Tidak dapat terhubung ke database — periksa DB_HOST/DB_PORT/DB_USER/DB_PASSWORD');
     } else {
         $add(true, 'Koneksi database', 'Terhubung');
-        $databaseName = (string) $pdo->query('SELECT DATABASE()')->fetchColumn();
-        $sessionTz = (string) $pdo->query('SELECT @@session.time_zone')->fetchColumn();
+        $databaseOffset = (int) $pdo->query('SELECT EXTRACT(TIMEZONE FROM NOW())')->fetchColumn();
         $databaseNow = (string) $pdo->query('SELECT NOW()')->fetchColumn();
+        $databaseTz = (string) $pdo->query('SHOW TimeZone')->fetchColumn();
         $add(
-            deploy_utc_offset($sessionTz) === (new DateTimeImmutable('now', new DateTimeZone(APP_TIMEZONE)))->getOffset(),
-            'Zona waktu MySQL = zona aplikasi',
-            'Sesi MySQL time_zone = ' . $sessionTz . ', PHP = ' . APP_TIMEZONE . ' (NOW() ' . $databaseNow . ')',
+            $databaseOffset === (new DateTimeImmutable('now', new DateTimeZone(APP_TIMEZONE)))->getOffset(),
+            'Zona waktu database = zona aplikasi',
+            'Sesi database TimeZone = ' . $databaseTz . ', PHP = ' . APP_TIMEZONE . ' (NOW() ' . $databaseNow . ')',
             true
         );
 
         foreach (['staff', 'system_actors', 'dokumen', 'activity_log', 'password_resets'] as $table) {
-            $statement = $pdo->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = ? AND table_name = ?');
-            $statement->execute([$databaseName, $table]);
-            $add($statement->fetchColumn() > 0, 'Tabel ' . $table, 'Tabel ' . $table . ' belum ada — import app/Database/schema.sql lewat phpMyAdmin');
+            $statement = $pdo->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = ?');
+            $statement->execute([$table]);
+            $add($statement->fetchColumn() > 0, 'Tabel ' . $table, 'Tabel ' . $table . ' belum ada — jalankan app/Database/schema.sql dengan psql');
         }
 
         $add((int) $pdo->query('SELECT COUNT(*) FROM system_actors WHERE is_active = 1')->fetchColumn() > 0, 'System actor aktif', 'Belum ada system actor aktif untuk API internal v1');
@@ -142,20 +142,4 @@ function deploy_check_summary(array $results): array
     }
 
     return ['failed' => $failed, 'warned' => $warned, 'passed' => $passed];
-}
-
-/**
- * Ubah offset MySQL ("+07:00", "-05:00", "SYSTEM") menjadi detik.
- * "SYSTEM" atau format lain menghasilkan null agar pemanggil bisa menandai
- * pemeriksaan sebagai peringatan, bukan gagal.
- */
-function deploy_utc_offset(string $mySqlOffset): ?int
-{
-    if (!preg_match('/^([+-])(\d{1,2}):?(\d{2})$/', trim($mySqlOffset), $matches)) {
-        return null;
-    }
-
-    $seconds = ((int) $matches[2] * 3600) + ((int) $matches[3] * 60);
-
-    return $matches[1] === '-' ? -$seconds : $seconds;
 }

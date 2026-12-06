@@ -14,12 +14,12 @@ declare(strict_types=1);
  */
 function rate_limit_ok(PDO $pdo, string $action, string $identifier, int $maxAttempts, int $windowSeconds): bool
 {
-    // Batas waktu dihitung MySQL, bukan PHP: created_at ditulis NOW() sehingga
+    // Batas waktu dihitung database, bukan PHP: created_at ditulis NOW() sehingga
     // keduanya dijamin memakai zona waktu yang sama.
     $stmt = $pdo->prepare(
         'SELECT COUNT(*) FROM activity_log
          WHERE action = ? AND ip_address = ?
-           AND created_at > (NOW() - INTERVAL ? SECOND)'
+           AND created_at > (NOW() - make_interval(secs => ?))'
     );
     $stmt->execute([$action, $identifier, $windowSeconds]);
 
