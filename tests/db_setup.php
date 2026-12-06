@@ -4,7 +4,7 @@ declare(strict_types=1);
 // tests/db_setup.php — siapkan database uji. Hanya untuk CLI, dipanggil tests/run.sh.
 // Konfigurasi dibaca dari environment proses (DB_*), bukan dari .env.
 //   php tests/db_setup.php ping   keluar 0 bila database sudah menerima koneksi
-//   php tests/db_setup.php init   impor schema.sql + system actor + admin uji
+//   php tests/db_setup.php init   impor schema.sql + system actor + admin & direktur uji
 
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
@@ -47,6 +47,8 @@ if ($command === 'init') {
     $pdo->prepare('INSERT INTO system_actors (actor_key, display_name, is_active) VALUES (?, ?, 1)')
         ->execute([(string) getenv('VERIF_API_SYSTEM_ACTOR_KEY'), 'ALMUTQON Bridge (uji)']);
     $pdo->prepare("INSERT INTO staff (nip, nama_lengkap, jabatan, email, password, role, is_active) VALUES ('ADM-UJI', 'Admin Uji', 'Admin', 'admin-uji@example.test', ?, 'admin', 1)")
+        ->execute([password_hash((string) getenv('VERIF_TEST_ADMIN_PASSWORD'), PASSWORD_DEFAULT)]);
+    $pdo->prepare("INSERT INTO staff (nip, nama_lengkap, jabatan, email, password, role, is_active) VALUES ('DIR-UJI', 'Direktur Uji', 'Direktur', 'dir-uji@example.test', ?, 'direktur', 1)")
         ->execute([password_hash((string) getenv('VERIF_TEST_ADMIN_PASSWORD'), PASSWORD_DEFAULT)]);
     echo "Database uji siap.\n";
     exit(0);
