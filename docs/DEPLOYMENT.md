@@ -139,11 +139,12 @@ Tidak ada wizard installer. Langkah manual dengan `psql`:
    ```
 
 2. **Jalankan schema:** `psql -U verif -h <host> verif -f app/Database/schema.sql`
-3. **Buat system actor** untuk API internal (`actor_key` harus sama dengan
-   `VERIF_API_SYSTEM_ACTOR_KEY` di `.env`):
+3. **Terapkan migrasi dan siapkan system actor** (dari terminal/SSH, idempoten,
+   aman diulang). Skrip ini membuat system actor dari `VERIF_API_SYSTEM_ACTOR_KEY`
+   di `.env` dan menerapkan berkas di `app/Database/migrations/`:
 
-   ```sql
-   INSERT INTO system_actors (actor_key, display_name) VALUES ('<actor key>', 'ALMUTQON Bridge (sistem)');
+   ```bash
+   php app/Database/migrate.php
    ```
 
 `schema.sql` sudah versi final: tabel, indeks, constraint, dan trigger.
@@ -155,13 +156,13 @@ host lain, wajibkan TLS dengan `DB_SSLMODE=verify-full` dan batasi akses di
 terenkripsi untuk data sensitif.
 
 **Perbarui aplikasi di server yang sudah berisi data:** jangan jalankan ulang
-`schema.sql` tanpa backup (`pg_dump`). Upload hanya source.
+`schema.sql`. Backup dengan `pg_dump`, upload source, lalu jalankan
+`php app/Database/migrate.php`.
 
 **Migrasi PDF lama tidak berjalan otomatis.** Tinjau dulu:
 
 ```bash
 php app/Support/migrate_pdf_paths.php --dry-run
-php app/Support/migrate_jenis_dokumen.php --dry-run
 ```
 
 Jalankan tanpa `--dry-run` hanya setelah hasilnya dibaca dan backup tersedia.

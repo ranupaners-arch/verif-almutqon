@@ -2,8 +2,8 @@
 --
 -- Jalankan sekali pada database kosong, mis.:
 --   psql "$DB_DATABASE" -f app/Database/schema.sql
--- Skrip aman diulang (IF NOT EXISTS / OR REPLACE), tetapi bukan alat migrasi:
--- perubahan struktur berikutnya ditulis sebagai migrasi terpisah.
+-- Ini baseline. Perubahan struktur setelahnya HANYA lewat app/Database/migrations/
+-- dan php app/Database/migrate.php; jangan edit berkas ini lagi.
 --
 -- Catatan desain:
 --   * CITEXT dipakai untuk nip, email, dan no_surat agar pencarian dan
