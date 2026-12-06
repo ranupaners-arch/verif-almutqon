@@ -34,6 +34,8 @@ export APP_SECRET_KEY="$(rand)"
 export VERIF_API_TOKEN="$(rand)"
 export VERIF_API_SYSTEM_ACTOR_KEY="almutqon-bridge"
 export VERIF_TEST_ADMIN_PASSWORD="$(rand)"
+export MAIL_ENABLED=true
+export MAIL_FROM="noreply@example.test"
 export MAX_API_ATTEMPTS=1000
 export MAX_VERIFY_ATTEMPTS=1000
 
@@ -68,7 +70,7 @@ for _ in $(seq 1 60); do
 done
 php "${ROOT}/tests/db_setup.php" init
 
-php -S "127.0.0.1:${APP_PORT}" -t "${ROOT}/public" >"${VERIF_TEST_APP_LOG:-/dev/null}" 2>&1 &
+php -d sendmail_path=/bin/true -S "127.0.0.1:${APP_PORT}" -t "${ROOT}/public" >"${VERIF_TEST_APP_LOG:-/dev/null}" 2>&1 &
 PHP_PID=$!
 for _ in $(seq 1 30); do
     curl -s -o /dev/null "${APP_URL}/index.php" && break
@@ -77,3 +79,4 @@ done
 
 php "${ROOT}/tests/contract_test.php"
 php "${ROOT}/tests/dashboard_test.php"
+php "${ROOT}/tests/staf_test.php"
