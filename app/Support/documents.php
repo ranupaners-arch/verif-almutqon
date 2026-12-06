@@ -171,14 +171,16 @@ function document_insert(PDO $pdo, array $d): ?array
         } else {
             // MAX() tidak boleh dikombinasikan dengan FOR UPDATE di PostgreSQL;
             // lock advisory menjaga dua request tidak mendapat nomor yang sama.
+            // Tiap jenis bernomor memiliki urutan sendiri.
             $pdo->prepare('SELECT pg_advisory_xact_lock(?)')->execute([DOCUMENT_NOMOR_URUT_LOCK]);
-            $last = $pdo->query("SELECT MAX(nomor_urut) AS max_urut FROM dokumen WHERE jenis = 'dokumen'")->fetch();
-            $nomorUrut = (int) ($last['max_urut'] ?? 0) + 1;
+            $lastStmt = $pdo->prepare('SELECT MAX(nomor_urut) AS max_urut FROM dokumen WHERE jenis = ?');
+            $lastStmt->execute([$d['jenis']]);
+            $nomorUrut = (int) ($lastStmt->fetch()['max_urut'] ?? 0) + 1;
         }
     }
 
     $token = hash_hmac('sha256', $d['no_surat'] . $d['penerima'] . $d['tanggal'] . time(), APP_SECRET_KEY);
-    $stmt = $pdo->prepare("INSERT INTO dokumen (token, code_6digit, nomor_urut, jenis, no_surat, perihal, penerima, tanggal_dokumen, penandatangan, jabatan, staff_id, system_actor_id, status, pdf_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NULL) RETURNING id");
+    $stmt = $pdo->prepare("INSERT INTO dokumen (token, verification_code, nomor_urut, jenis, no_surat, perihal, penerima, tanggal_dokumen, penandatangan, jabatan, staff_id, system_actor_id, status, pdf_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NULL) RETURNING id");
 
     // Kode verifikasi UNIQUE: ulangi dengan kode baru bila yang bentrok adalah kode.
     // Di PostgreSQL galat unik membatalkan seluruh transaksi, jadi tiap percobaan
@@ -194,7 +196,7 @@ function document_insert(PDO $pdo, array $d): ?array
             if ($e->getCode() !== '23505') {
                 throw $e;
             }
-            if (!str_contains($e->getMessage(), 'code_6digit')) {
+            if (!str_contains($e->getMessage(), 'verification_code')) {
                 return null;
             }
             if ($i === $attempts) {

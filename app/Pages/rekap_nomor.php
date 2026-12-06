@@ -18,7 +18,7 @@ $staff_nama = $me['nama_lengkap'] ?? ($_SESSION['staff_nama'] ?? '');
 $staff_jabatan = $me['jabatan'] ?? ($_SESSION['staff_jabatan'] ?? '');
 
 $rows = $pdo->query(
-    "SELECT nomor_urut, no_surat, perihal, tanggal_dokumen, status, code_6digit
+    "SELECT nomor_urut, no_surat, perihal, tanggal_dokumen, status, verification_code
      FROM dokumen WHERE jenis = 'dokumen' AND nomor_urut IS NOT NULL
      ORDER BY nomor_urut ASC"
 )->fetchAll();
@@ -94,7 +94,7 @@ $navActive = 'rekap_nomor';
                             <?php if (isset($byNomor[$i])): $r = $byNomor[$i]; ?>
                             <tr>
                                 <td><span class="badge badge-forest mono">#<?= str_pad((string) $i, 3, '0', STR_PAD_LEFT) ?></span></td>
-                                <td><strong><?= htmlspecialchars($r['no_surat']) ?></strong><br><span class="faint mono u-font-12"><?= htmlspecialchars($r['code_6digit']) ?></span></td>
+                                <td><strong><?= htmlspecialchars($r['no_surat']) ?></strong><br><span class="faint mono u-font-12"><?= htmlspecialchars($r['verification_code']) ?></span></td>
                                 <td><?= htmlspecialchars($r['perihal']) ?></td>
                                 <td><?= date('d M Y', strtotime($r['tanggal_dokumen'])) ?></td>
                                 <td>

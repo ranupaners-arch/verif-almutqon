@@ -11,7 +11,7 @@
                 <?php else: ?>
                     <span class="badge badge-forest mono">#<?= str_pad((string) $doc['nomor_urut'], 3, '0', STR_PAD_LEFT) ?></span>
                 <?php endif; ?>
-                <span class="mono" style="color:var(--gold);font-weight:700;font-size:12.5px"><?= htmlspecialchars($doc['code_6digit']) ?></span>
+                <span class="mono" style="color:var(--gold);font-weight:700;font-size:12.5px"><?= htmlspecialchars($doc['verification_code']) ?></span>
                 <?php if ($doc['pdf_path']): ?>
                     <span class="badge badge-ok">PDF Terlampir</span>
                 <?php else: ?>
