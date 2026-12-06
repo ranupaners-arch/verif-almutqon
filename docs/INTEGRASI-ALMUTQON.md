@@ -10,7 +10,7 @@ halaman kita.
 
 | Project | Tanggung jawab |
 |---|---|
-| `almutqon` (`/Users/mac/Herd/almutqon`) | Pendaftaran, pembayaran, pembuatan struk |
+| `almutqon` (project terpisah) | Pendaftaran, pembayaran, pembuatan struk |
 | `verif.almutqon` (repo ini) | Menyimpan dokumen, menerbitkan token/kode verifikasi, menyajikan halaman verifikasi publik |
 
 Struk pelunasan **dimiliki `almutqon`** (`pages/bayar/struk.php`,
