@@ -62,6 +62,8 @@ $noDok = "CARI-{$suffix}";
 $noInv = "INVCARI-{$suffix}";
 $dok = ['action' => 'create', 'perihal' => 'Perihal Campuran Huruf', 'penerima' => 'Penerima Cari', 'tanggal_dokumen' => '2026-03-01', 'jabatan_ttd' => 'Direktur'];
 check('buat dokumen uji', api('/api/v1/dokumen.php', ['no_surat' => $noDok] + $dok)['status'] === 200);
+$noBesar = '2000000000/SK-' . $suffix;
+check('buat dokumen bernomor sangat besar', api('/api/v1/dokumen.php', ['no_surat' => $noBesar] + $dok)['status'] === 200);
 check('buat invoice uji', api('/api/v1/dokumen.php', ['no_surat' => $noInv, 'jenis' => 'invoice'] + $dok)['status'] === 200);
 
 echo "Pencarian tanpa login\n";
@@ -75,7 +77,10 @@ foreach (['dashboard', 'data_invoice', 'rekap_nomor', 'manage_staff', 'audit_log
     $r = web('GET', "/{$page}.php");
     check("GET {$page}.php 200 tanpa galat", $r['status'] === 200 && !str_contains($r['body'], 'Fatal error') && !str_contains($r['body'], 'Terjadi gangguan'), "status={$r['status']}");
 }
-check('rekap_nomor memuat dokumen', str_contains(web('GET', '/rekap_nomor.php')['body'], $noDok));
+$t0 = microtime(true);
+$rekap = web('GET', '/rekap_nomor.php');
+check('rekap_nomor memuat dokumen', str_contains($rekap['body'], $noDok));
+check('rekap_nomor dengan nomor 2 miliar tetap cepat dan tidak merender miliaran baris', $rekap['status'] === 200 && str_contains($rekap['body'], $noBesar) && str_contains($rekap['body'], 'Rentang nomor terlalu besar') && (microtime(true) - $t0) < 5 && strlen($rekap['body']) < 2_000_000, 'status=' . $rekap['status']);
 check('data_invoice memuat invoice', str_contains(web('GET', '/data_invoice.php')['body'], $noInv));
 check('dashboard memuat dokumen, bukan invoice', ($b = web('GET', '/dashboard.php')['body']) && str_contains($b, $noDok) && !str_contains($b, $noInv));
 check('audit_log memuat aktivitas API', str_contains(web('GET', '/audit_log.php')['body'], 'API v1'));

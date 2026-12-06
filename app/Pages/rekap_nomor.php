@@ -32,12 +32,12 @@ foreach ($rows as $r) {
         $max = $n;
     }
 }
-$gap = [];
-for ($i = 1; $i <= $max; $i++) {
-    if (!isset($byNomor[$i])) {
-        $gap[] = $i;
-    }
-}
+// Rentang lebih besar dari batas ini (mis. nomor surat 999999999/SK) tidak digambar
+// baris per baris agar halaman tidak menghabiskan memori; hanya nomor terpakai yang tampil.
+const REKAP_BATAS_RENTANG = 5000;
+$rentangPenuh = $max <= REKAP_BATAS_RENTANG;
+$barisNomor = $rentangPenuh ? range(1, $max) : array_keys($byNomor);
+$jumlahCelah = $max - count(array_filter(array_keys($byNomor), static fn (int $n): bool => $n >= 1));
 
 // Navigasi
 $pageTitle = 'Rekap Nomor';
@@ -65,7 +65,7 @@ $navActive = 'rekap_nomor';
         </div>
         <div class="stat">
             <span class="stat__body">
-                <span class="stat__value"><?= count($gap) ?></span>
+                <span class="stat__value"><?= $jumlahCelah ?></span>
                 <span class="stat__label">Lompat / Belum Terpakai</span>
             </span>
         </div>
@@ -90,7 +90,7 @@ $navActive = 'rekap_nomor';
                         </tr>
                     </thead>
                     <tbody>
-                        <?php for ($i = 1; $i <= $max; $i++): ?>
+                        <?php foreach ($barisNomor as $i): ?>
                             <?php if (isset($byNomor[$i])): $r = $byNomor[$i]; ?>
                             <tr>
                                 <td><span class="badge badge-forest mono">#<?= str_pad((string) $i, 3, '0', STR_PAD_LEFT) ?></span></td>
@@ -111,10 +111,13 @@ $navActive = 'rekap_nomor';
                                 <td colspan="4"><span class="faint">Belum terpakai</span></td>
                             </tr>
                             <?php endif; ?>
-                        <?php endfor; ?>
+                        <?php endforeach; ?>
                     </tbody>
                 </table>
             </div>
+            <?php if (!$rentangPenuh): ?>
+            <p class="faint" style="font-size:12.5px;margin:14px 0 0">Rentang nomor terlalu besar, jadi hanya nomor yang terpakai yang ditampilkan.</p>
+            <?php endif; ?>
             <p class="faint" style="font-size:12.5px;margin:14px 0 0">Hanya dokumen bernomor (surat/sertifikat). Invoice/struk tidak memakai nomor urut dan tidak tampil di sini.</p>
             <?php else: ?>
             <div class="textc u-py-48">
