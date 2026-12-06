@@ -12,8 +12,7 @@ function dokumen_aksi_upload(PDO $pdo, int $staffId, bool $isAdminOrDirektur): a
     $success = '';
     $error = '';
 
-    $pdo->prepare("INSERT INTO activity_log (action, description, ip_address) VALUES ('upload_attempt', 'Percobaan upload PDF', ?)")
-        ->execute([$_SERVER['REMOTE_ADDR'] ?? 'cli']);
+    rate_limit_record($pdo, 'upload_attempt', (string) ($_SERVER['REMOTE_ADDR'] ?? 'cli'));
 
     if (!rate_limit_ok($pdo, 'upload_attempt', (string) ($_SERVER['REMOTE_ADDR'] ?? 'cli'), MAX_UPLOAD_ATTEMPTS, UPLOAD_RATE_WINDOW_SECONDS)) {
         $error = 'Terlalu banyak unggahan dalam waktu singkat. Silakan coba lagi nanti.';
