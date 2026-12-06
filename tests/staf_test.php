@@ -85,6 +85,19 @@ check('data_invoice memuat invoice', str_contains(web('GET', '/data_invoice.php'
 check('dashboard memuat dokumen, bukan invoice', ($b = web('GET', '/dashboard.php')['body']) && str_contains($b, $noDok) && !str_contains($b, $noInv));
 check('audit_log memuat aktivitas API', str_contains(web('GET', '/audit_log.php')['body'], 'API v1'));
 
+echo "Paginasi dan filter dashboard\n";
+for ($i = 1; $i <= 11; $i++) {
+    api('/api/v1/dokumen.php', ['no_surat' => "PAGE-{$suffix}-{$i}"] + $dok);
+}
+$r = web('GET', '/dashboard.php?page=999');
+check('halaman di luar rentang dijepit ke halaman terakhir', preg_match('#(\d+) / (\d+)#', $r['body'], $pm) === 1 && $pm[1] === $pm[2] && (int) $pm[2] >= 2, json_encode($pm ?? []));
+$r = web('GET', '/dashboard.php?q=' . rawurlencode("page-{$suffix}-1") . '&status=active');
+check('pencarian + filter status di dashboard', str_contains($r['body'], "PAGE-{$suffix}-1") && !str_contains($r['body'], $noDok));
+$r = web('GET', '/dashboard.php?q=' . rawurlencode("page-{$suffix}") . '&status=revoked');
+check('filter dicabut tidak memuat dokumen aktif', !str_contains($r['body'], "PAGE-{$suffix}-1"));
+$r = web('GET', '/dashboard.php?status=bukan-status&page=abc');
+check('status dan page tidak valid tidak merusak halaman', $r['status'] === 200 && !str_contains($r['body'], 'Fatal error'));
+
 echo "Pencarian dengan sesi\n";
 $r = web('GET', '/api/search_documents.php?q=' . rawurlencode('perihal campuran'));
 check('search_documents: tidak peka huruf besar-kecil', $r['status'] === 200 && ($r['json']['total'] ?? 0) >= 1 && str_contains((string) ($r['json']['html'] ?? ''), $noDok));
@@ -122,6 +135,14 @@ post_form('/manage_staff.php', ['action' => 'edit', 'staff_id' => $msId, 'nama_l
 $stmt = $pdo->prepare('SELECT nama_lengkap FROM staff WHERE id = ?');
 $stmt->execute([$msId]);
 check('edit staf menyimpan nama', $stmt->fetchColumn() === 'Staf Manual Diubah');
+
+$dirId = (int) $pdo->query("SELECT id FROM staff WHERE nip = 'DIR-UJI'")->fetchColumn();
+post_form('/manage_staff.php', ['action' => 'toggle_status', 'staff_id' => $dirId]);
+check('direktur tidak bisa menonaktifkan akun sendiri', str_contains(web('GET', '/manage_staff.php')['body'], 'tidak dapat menonaktifkan akun Anda sendiri'));
+post_form('/manage_staff.php', ['action' => 'edit', 'staff_id' => $dirId, 'nama_lengkap' => 'Direktur Uji', 'jabatan' => 'Direktur', 'email' => 'dir-uji@example.test', 'role' => 'staff']);
+check('direktur terakhir tidak bisa diturunkan role-nya', str_contains(web('GET', '/manage_staff.php')['body'], 'Direktur terakhir yang aktif'));
+post_form('/manage_staff.php', ['action' => 'edit', 'staff_id' => $msId, 'nama_lengkap' => 'X', 'jabatan' => 'Y', 'email' => 'bukan-email']);
+check('edit staf dengan email tidak valid ditolak', str_contains(web('GET', '/manage_staff.php')['body'], 'Email tidak valid'));
 
 echo "Profil dan ganti password\n";
 $r = post_form('/profil.php', ['aksi' => 'simpan_nama', 'nama_lengkap' => 'Direktur Diubah']);

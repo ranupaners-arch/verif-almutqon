@@ -30,9 +30,14 @@ for ($i = 0; $i < 8 && !str_contains($message, 'Terlalu banyak percobaan masuk')
 check('login diblokir setelah percobaan gagal berulang (batas bawaan 5)', str_contains($message, 'Terlalu banyak percobaan masuk') && $i <= 6, "iterasi={$i}");
 check('login benar pun ditolak selama lockout', !login('ADM-UJI', (string) getenv('VERIF_TEST_ADMIN_PASSWORD')));
 
+echo "Rate limit verifikasi publik\n";
+$appDir = escapeshellarg(dirname(__DIR__) . '/app/Bootstrap.php');
+$kode = "require {$appDir}; foreach ([1, 2, 3] as \$i) { \$h = verifikasi_cari(\$pdo, str_repeat('a', 64), '', '203.0.113.9'); echo \$h['http_status'], ' '; }";
+exec('MAX_VERIFY_ATTEMPTS=2 php -r ' . escapeshellarg($kode) . ' 2>&1', $hasil429, $code429);
+check('verifikasi_cari: percobaan ke-3 dalam jendela ditolak 429', $code429 === 0 && trim(implode('', $hasil429)) === '200 200 429', implode('', $hasil429));
+
 echo "Pembersihan\n";
 $pdo->exec("INSERT INTO rate_limits (action, identifier, created_at) VALUES ('uji_purge', '10.0.0.1', NOW() - INTERVAL '3 days'), ('uji_purge', '10.0.0.1', NOW())");
-$appDir = escapeshellarg(dirname(__DIR__) . '/app/Bootstrap.php');
 exec('php -r ' . escapeshellarg("require {$appDir}; echo rate_limit_purge(\$pdo, 86400);") . ' 2>&1', $out, $code);
 check('purge menghapus hanya baris kedaluwarsa', $code === 0 && trim(implode('', $out)) !== '0' && $count("SELECT COUNT(*) FROM rate_limits WHERE action = 'uji_purge'") === 1, implode('', $out));
 

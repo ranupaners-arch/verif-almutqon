@@ -59,8 +59,11 @@ require_once __DIR__ . '/Config/database.php';
 
 require_once __DIR__ . '/Support/security.php';
 require_once __DIR__ . '/Support/account.php';
+require_once __DIR__ . '/Support/staff.php';
 require_once __DIR__ . '/Support/rate_limit.php';
 require_once __DIR__ . '/Support/documents.php';
+require_once __DIR__ . '/Support/dokumen_data.php';
+require_once __DIR__ . '/Support/verifikasi.php';
 require_once __DIR__ . '/Support/jenis_dokumen.php';
 require_once __DIR__ . '/Support/auth.php';
 require_once __DIR__ . '/Support/mail.php';
