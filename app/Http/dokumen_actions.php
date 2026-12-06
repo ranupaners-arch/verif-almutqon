@@ -89,17 +89,23 @@ function dokumen_aksi_hapus(PDO $pdo, int $staffId, bool $isAdminOrDirektur, str
         if (!$doc) {
             $error_msg = 'Dokumen tidak ditemukan.';
         } else {
-            $filePath = STORAGE_PATH . '/uploads/' . basename((string) ($doc['pdf_path'] ?? ''));
-            if ($doc['pdf_path'] && file_exists($filePath)) {
-                unlink($filePath);
-            }
+            // Log ditulis sebelum DELETE (dokumen_id NULL: baris dokumen akan hilang,
+            // nomor surat tetap ada di deskripsi) dalam satu transaksi dengan DELETE,
+            // supaya tidak ada keadaan setengah jadi. Berkas PDF dihapus terakhir,
+            // hanya setelah database berhasil.
             try {
+                $pdo->beginTransaction();
+                $pdo->prepare("INSERT INTO activity_log (staff_id, action, dokumen_id, description, ip_address) VALUES (?, 'delete_document', NULL, ?, ?)")
+                    ->execute([$staffId, "Menghapus dokumen: " . $doc['no_surat'], $_SERVER['REMOTE_ADDR'] ?? 'cli']);
                 $pdo->prepare("DELETE FROM dokumen WHERE id = ?")->execute([$id_hapus]);
-                $pdo->prepare("INSERT INTO activity_log (staff_id, action, dokumen_id, description, ip_address) VALUES (?, 'delete_document', ?, ?, ?)")
-                    ->execute([$staffId, $id_hapus, "Menghapus dokumen: " . $doc['no_surat'], $_SERVER['REMOTE_ADDR'] ?? 'cli']);
+                $pdo->commit();
+                pdf_upload_delete($doc['pdf_path'] ?? null);
                 header("Location: {$kembali}?msg=deleted");
                 exit;
             } catch (PDOException $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
                 error_log('Menghapus dokumen gagal: ' . $e->getMessage());
                 $error_msg = 'Gagal menghapus dokumen. Silakan coba lagi.';
             }
