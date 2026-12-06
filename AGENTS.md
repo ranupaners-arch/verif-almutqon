@@ -331,6 +331,14 @@ php -l path/to/file.php
 
 Gunakan test yang sudah tersedia jika project memilikinya.
 
+Project ini punya test HTTP end-to-end. Jalankan sebelum push untuk perubahan di `app/` atau `public/`:
+
+```bash
+tests/run.sh
+```
+
+Skrip ini menyalakan PostgreSQL sementara di Docker (data di tmpfs, kredensial acak, tidak menyentuh `.env`) dan menjalankan seluruh test. Kontrak API v1 dengan `almutqon` dijelaskan di `docs/API-V1.md`; perubahan yang menyentuhnya harus memperbarui dokumen itu dan `tests/contract_test.php`. Perubahan struktur database ditulis sebagai migrasi di `app/Database/migrations/` (lihat README di folder itu), bukan dengan mengedit `schema.sql`.
+
 ## Agent Behavior
 
 Sebelum coding:
