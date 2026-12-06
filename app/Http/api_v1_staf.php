@@ -36,16 +36,6 @@ function api_staf_payload(array $s): array
     ];
 }
 
-function api_count_active_direktur(PDO $pdo, array $excludedIds = []): int
-{
-    $excludedIds = array_map('intval', $excludedIds);
-    $sql = "SELECT COUNT(*) FROM staff WHERE role = 'direktur' AND is_active = 1";
-    if ($excludedIds !== []) {
-        $sql .= ' AND id NOT IN (' . implode(',', $excludedIds) . ')';
-    }
-    return (int) $pdo->query($sql)->fetchColumn();
-}
-
 $nip = trim((string) ($input['nip'] ?? ''));
 if ($nip === '' || strlen($nip) > 100) {
     api_respond(400, ['success' => false, 'message' => 'NIP wajib diisi (maksimal 100 karakter).']);
