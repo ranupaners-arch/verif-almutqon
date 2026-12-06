@@ -115,71 +115,30 @@ if ($action === 'create') {
 
     // PDF opsional: validasi dulu SEBELUM insert agar gagal-cepat tanpa baris yatim.
     $pdfOk = false;
-    $pdfError = '';
     $pdfTmp = '';
     if (isset($_FILES['pdf']) && (int) ($_FILES['pdf']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-        $pdfErrorCode = (int) ($_FILES['pdf']['error'] ?? UPLOAD_ERR_NO_FILE);
-        if ($pdfErrorCode !== UPLOAD_ERR_OK) {
-            $pdfError = match ($pdfErrorCode) {
-                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Ukuran PDF melebihi batas maksimal 10 MB.',
-                UPLOAD_ERR_PARTIAL => 'PDF hanya terkirim sebagian.',
-                default => 'Gagal menerima PDF.',
-            };
-        } elseif ((int) $_FILES['pdf']['size'] > MAX_UPLOAD_BYTES) {
-            $pdfError = 'Ukuran PDF melebihi batas maksimal 10 MB.';
-        } else {
-            $pdfTmp = (string) $_FILES['pdf']['tmp_name'];
-            $pdfExt = strtolower(pathinfo((string) $_FILES['pdf']['name'], PATHINFO_EXTENSION));
-            $pdfMime = (new finfo(FILEINFO_MIME_TYPE))->file($pdfTmp);
-            if ($pdfExt !== 'pdf' || $pdfMime !== 'application/pdf') {
-                $pdfError = 'Format file harus PDF.';
-            } else {
-                $pdfOk = true;
-            }
+        $pdfCheck = pdf_upload_check($_FILES['pdf']);
+        if ($pdfCheck['error'] !== '') {
+            api_respond(400, ['success' => false, 'message' => $pdfCheck['error']]);
         }
-        if ($pdfError !== '') {
-            api_respond(400, ['success' => false, 'message' => $pdfError]);
-        }
+        $pdfOk = true;
+        $pdfTmp = $pdfCheck['tmp'];
     }
 
     try {
+        $pdfName = null;
         $pdo->beginTransaction();
 
-        // Invoice/struk tanpa nomor urut (tak masuk hitungan & rekap penomoran).
-        $nomorUrut = null;
-        if (jenis_dokumen_bernomor($jenis)) {
-            if (preg_match('/^(\d+)/', $noSurat, $m)) {
-                $nomorUrut = (int) $m[1];
-            } else {
-                $stmt = $pdo->query("SELECT MAX(nomor_urut) AS max_urut FROM dokumen WHERE jenis = 'dokumen' FOR UPDATE");
-                $last = $stmt->fetch();
-                $nomorUrut = (int) ($last['max_urut'] ?? 0) + 1;
-            }
-        }
-
-        $token = hash_hmac('sha256', $noSurat . $penerima . $tanggal . time(), APP_SECRET_KEY);
-
-        // Kode 6-digit UNIQUE: ulangi bila bentrok (perbaiki bug tabrakan dashboard).
-        $docId = null;
-        $code = '';
-        for ($i = 0; $i < 5; $i++) {
-            $code = strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
-            try {
-                $stmt = $pdo->prepare("INSERT INTO dokumen (token, code_6digit, nomor_urut, jenis, no_surat, perihal, penerima, tanggal_dokumen, penandatangan, jabatan, staff_id, system_actor_id, status, pdf_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 'active', NULL)");
-                $stmt->execute([$token, $code, $nomorUrut, $jenis, $noSurat, $perihal, $penerima, $tanggal, $penandatangan, $jabatanTtd, $svcId]);
-                $docId = (int) $pdo->lastInsertId();
-                break;
-            } catch (PDOException $e) {
-                // 23000 pada code_6digit/no_surat → coba kode baru (no_surat dicek lagi di bawah).
-                if ($e->getCode() !== '23000' || $i === 4) {
-                    throw $e;
-                }
-            }
-        }
+        $created = document_insert($pdo, [
+            'no_surat' => $noSurat, 'perihal' => $perihal, 'penerima' => $penerima,
+            'tanggal' => $tanggal, 'penandatangan' => $penandatangan, 'jabatan' => $jabatanTtd,
+            'jenis' => $jenis, 'staff_id' => null, 'system_actor_id' => $svcId,
+            'log_description' => 'Membuat dokumen via API v1: ' . $noSurat, 'ip' => $ip,
+        ]);
 
         // Kecil kemungkinan no_surat disalip request lain di antara cek & insert:
         // perlakukan sebagai idempoten, bukan error.
-        if ($docId === null) {
+        if ($created === null) {
             $existing = api_find_doc($pdo, '', $noSurat);
             if ($existing) {
                 $pdo->rollBack();
@@ -190,24 +149,14 @@ if ($action === 'create') {
             }
             throw new RuntimeException('Gagal membuat kode verifikasi unik.');
         }
+        $docId = $created['id'];
+        $token = $created['token'];
+        $code = $created['code'];
 
-        $pdfName = null;
-        $movedFile = null;
         if ($pdfOk) {
-            $pdfName = uniqid('cert_') . '.pdf';
-            $movedFile = STORAGE_PATH . '/uploads/' . $pdfName;
-            if (!is_dir(STORAGE_PATH . '/uploads/') && !mkdir(STORAGE_PATH . '/uploads/', 0755, true)) {
-                throw new RuntimeException('Gagal menyiapkan penyimpanan PDF.');
-            }
-            if (!move_uploaded_file($pdfTmp, $movedFile)) {
-                throw new RuntimeException('Gagal menyimpan PDF.');
-            }
-            $stmt = $pdo->prepare('UPDATE dokumen SET pdf_path = ? WHERE id = ?');
-            $stmt->execute([$pdfName, $docId]);
+            $pdfName = pdf_upload_store($pdfTmp);
+            $pdo->prepare('UPDATE dokumen SET pdf_path = ? WHERE id = ?')->execute([$pdfName, $docId]);
         }
-
-        $pdo->prepare("INSERT INTO activity_log (staff_id, system_actor_id, action, dokumen_id, description, ip_address) VALUES (NULL, ?, 'create_doc', ?, ?, ?)")
-            ->execute([$svcId, $docId, 'Membuat dokumen via API v1: ' . $noSurat, $ip]);
 
         $pdo->commit();
 
@@ -220,9 +169,7 @@ if ($action === 'create') {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
-        if (!empty($movedFile)) {
-            @unlink($movedFile);
-        }
+        pdf_upload_delete($pdfName ?? null);
         error_log('API v1 create gagal: ' . $t->getMessage());
         api_respond(500, ['success' => false, 'message' => 'Gagal menyimpan dokumen.']);
     }
@@ -245,53 +192,26 @@ if (!$doc) {
 
 // ------------------------------------------------------------- replace_pdf ---
 if ($action === 'replace_pdf') {
-    if (!isset($_FILES['pdf']) || (int) ($_FILES['pdf']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
-        api_respond(400, ['success' => false, 'message' => 'Field PDF wajib diisi.']);
+    $pdfCheck = pdf_upload_check($_FILES['pdf'] ?? null);
+    if ($pdfCheck['error'] !== '') {
+        api_respond(400, ['success' => false, 'message' => $pdfCheck['error']]);
     }
-    $errCode = (int) $_FILES['pdf']['error'];
-    if ($errCode !== UPLOAD_ERR_OK) {
-        $msg = match ($errCode) {
-            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Ukuran PDF melebihi batas maksimal 10 MB.',
-            UPLOAD_ERR_PARTIAL => 'PDF hanya terkirim sebagian.',
-            default => 'Gagal menerima PDF.',
-        };
-        api_respond(400, ['success' => false, 'message' => $msg]);
-    }
-    if ((int) $_FILES['pdf']['size'] > MAX_UPLOAD_BYTES) {
-        api_respond(400, ['success' => false, 'message' => 'Ukuran PDF melebihi batas maksimal 10 MB.']);
-    }
-    $pdfTmp = (string) $_FILES['pdf']['tmp_name'];
-    $pdfExt = strtolower(pathinfo((string) $_FILES['pdf']['name'], PATHINFO_EXTENSION));
-    $pdfMime = (new finfo(FILEINFO_MIME_TYPE))->file($pdfTmp);
-    if ($pdfExt !== 'pdf' || $pdfMime !== 'application/pdf') {
-        api_respond(400, ['success' => false, 'message' => 'Format file harus PDF.']);
-    }
-
-    $pdfName = uniqid('cert_') . '.pdf';
-    $target = STORAGE_PATH . '/uploads/' . $pdfName;
-    if (!is_dir(STORAGE_PATH . '/uploads/') && !mkdir(STORAGE_PATH . '/uploads/', 0755, true)) {
-        api_respond(500, ['success' => false, 'message' => 'Gagal menyiapkan penyimpanan PDF.']);
-    }
-    if (!move_uploaded_file($pdfTmp, $target)) {
-        api_respond(500, ['success' => false, 'message' => 'Gagal menyimpan PDF.']);
+    try {
+        $pdfName = pdf_upload_store($pdfCheck['tmp']);
+    } catch (RuntimeException $e) {
+        api_respond(500, ['success' => false, 'message' => $e->getMessage() === 'mkdir' ? 'Gagal menyiapkan penyimpanan PDF.' : 'Gagal menyimpan PDF.']);
     }
     try {
         $pdo->prepare('UPDATE dokumen SET pdf_path = ? WHERE id = ?')->execute([$pdfName, (int) $doc['id']]);
         $pdo->prepare("INSERT INTO activity_log (staff_id, system_actor_id, action, dokumen_id, description, ip_address) VALUES (NULL, ?, 'replace_pdf', ?, ?, ?)")
             ->execute([$svcId, (int) $doc['id'], 'Mengganti PDF dokumen via API v1: ' . $doc['no_surat'], $ip]);
     } catch (\Throwable $t) {
-        @unlink($target);
+        pdf_upload_delete($pdfName);
         error_log('API v1 replace_pdf gagal: ' . $t->getMessage());
         api_respond(500, ['success' => false, 'message' => 'Gagal memperbarui PDF dokumen.']);
     }
     // Berkas lama dihapus setelah DB sukses (kegagalan unlink tak fatal).
-    $oldPath = trim((string) ($doc['pdf_path'] ?? ''));
-    if ($oldPath !== '') {
-        $oldFile = STORAGE_PATH . '/uploads/' . basename($oldPath);
-        if (is_file($oldFile)) {
-            @unlink($oldFile);
-        }
-    }
+    pdf_upload_delete($doc['pdf_path'] ?? null);
     $doc['pdf_path'] = $pdfName;
     api_respond(200, ['success' => true, 'action' => 'replace_pdf', 'data' => api_doc_payload($doc)]);
 }

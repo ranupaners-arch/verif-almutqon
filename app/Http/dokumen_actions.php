@@ -31,30 +31,24 @@ function dokumen_aksi_upload(PDO $pdo, int $staffId, bool $isAdminOrDirektur): a
             } elseif (!$isAdminOrDirektur && (int) $target['staff_id'] !== (int) $staffId) {
                 $error = 'Anda hanya boleh mengunggah PDF pada dokumen yang Anda buat.';
             } else {
-                $upload_error = (int) ($_FILES['file_surat']['error'] ?? UPLOAD_ERR_NO_FILE);
-                if ($upload_error !== UPLOAD_ERR_OK) {
-                    $error = match ($upload_error) {
-                        UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Ukuran file melebihi batas maksimal 10 MB.',
-                        UPLOAD_ERR_NO_FILE => 'Silakan pilih file PDF terlebih dahulu.',
-                        UPLOAD_ERR_PARTIAL => 'File hanya terkirim sebagian. Silakan coba lagi.',
-                        default => 'Gagal mengupload file. Silakan coba lagi.',
-                    };
-                } elseif ((int) $_FILES['file_surat']['size'] > MAX_UPLOAD_BYTES) {
-                    $error = 'Ukuran file melebihi batas maksimal 10 MB.';
+                $pdfCheck = pdf_upload_check($_FILES['file_surat'] ?? null, [
+                    'no_file' => 'Silakan pilih file PDF terlebih dahulu.',
+                    'too_big' => 'Ukuran file melebihi batas maksimal 10 MB.',
+                    'partial' => 'File hanya terkirim sebagian. Silakan coba lagi.',
+                    'failed' => 'Gagal mengupload file. Silakan coba lagi.',
+                    'format' => 'Format file harus PDF!',
+                ]);
+                if ($pdfCheck['error'] !== '') {
+                    $error = $pdfCheck['error'];
                 } else {
-                    $new_filename = uniqid('cert_') . '.pdf';
-                    $target_file = STORAGE_PATH . '/uploads/' . $new_filename;
-
-                    $file_ext = strtolower(pathinfo($_FILES['file_surat']['name'], PATHINFO_EXTENSION));
-                    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($_FILES['file_surat']['tmp_name']);
-
-                    if ($file_ext !== 'pdf' || $mime !== 'application/pdf') {
-                        $error = 'Format file harus PDF!';
-                    } elseif (!is_dir(STORAGE_PATH . '/uploads/') && !mkdir(STORAGE_PATH . '/uploads/', 0755, true)) {
-                        $error = 'Gagal membuat folder penyimpanan file.';
-                    } elseif (!move_uploaded_file($_FILES['file_surat']['tmp_name'], $target_file)) {
-                        $error = 'Gagal memindahkan file. Cek permission folder uploads/.';
-                    } else {
+                    try {
+                        $new_filename = pdf_upload_store($pdfCheck['tmp']);
+                    } catch (RuntimeException $e) {
+                        $error = $e->getMessage() === 'mkdir'
+                            ? 'Gagal membuat folder penyimpanan file.'
+                            : 'Gagal memindahkan file. Cek permission folder uploads/.';
+                    }
+                    if ($error === '') {
                         try {
                             $stmt = $pdo->prepare('UPDATE dokumen SET pdf_path = ? WHERE id = ?');
                             $stmt->execute([$new_filename, $doc_id]);
@@ -63,7 +57,7 @@ function dokumen_aksi_upload(PDO $pdo, int $staffId, bool $isAdminOrDirektur): a
                             $success = 'File PDF berhasil diupload dan dilampirkan ke dokumen!';
                         } catch (PDOException $e) {
                             error_log('Upload PDF update DB gagal: ' . $e->getMessage());
-                            @unlink($target_file);
+                            pdf_upload_delete($new_filename);
                             $error = 'Gagal memperbarui data dokumen. Silakan coba lagi.';
                         }
                     }

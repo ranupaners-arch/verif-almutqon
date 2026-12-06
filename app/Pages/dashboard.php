@@ -69,30 +69,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf() && isset($_POST['no_s
         if ($stmt->fetch()) { 
             $error_msg = "Nomor surat $no_surat sudah terdaftar!"; 
         } else {
-        $token = hash_hmac('sha256', $no_surat . $penerima . $tanggal . time(), APP_SECRET_KEY);
-        $code_6digit = strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
-        
         try {
             $pdo->beginTransaction();
-            $nomor_urut = null;
-            if (preg_match('/^(\d+)/', $no_surat, $matches)) {
-                $nomor_urut = intval($matches[1]);
+            $created = document_insert($pdo, [
+                'no_surat' => $no_surat, 'perihal' => $perihal, 'penerima' => $penerima,
+                'tanggal' => $tanggal, 'penandatangan' => $staff_nama, 'jabatan' => $jabatan_ttd,
+                'jenis' => 'dokumen', 'staff_id' => $staff_id, 'system_actor_id' => null,
+                'log_description' => "Membuat dokumen: $no_surat", 'ip' => (string) $_SERVER['REMOTE_ADDR'],
+            ]);
+            if ($created === null) {
+                $pdo->rollBack();
+                $error_msg = "Nomor surat $no_surat sudah terdaftar!";
             } else {
-                $stmt = $pdo->query("SELECT MAX(nomor_urut) AS max_urut FROM dokumen WHERE jenis = 'dokumen' FOR UPDATE");
-                $last = $stmt->fetch();
-                $nomor_urut = (int) ($last['max_urut'] ?? 0) + 1;
+                $pdo->commit();
+                $success_msg = "Dokumen dan QR Code berhasil dibuat! (File PDF dapat diupload nanti)";
+                $last_token = $created['token'];
+                $last_code = $created['code'];
             }
-
-            $stmt = $pdo->prepare("INSERT INTO dokumen (token, code_6digit, nomor_urut, jenis, no_surat, perihal, penerima, tanggal_dokumen, penandatangan, jabatan, staff_id, status, pdf_path) VALUES (?, ?, ?, 'dokumen', ?, ?, ?, ?, ?, ?, ?, 'active', NULL)");
-            $stmt->execute([$token, $code_6digit, $nomor_urut, $no_surat, $perihal, $penerima, $tanggal, $staff_nama, $jabatan_ttd, $staff_id]);
-
-            $doc_id = $pdo->lastInsertId();
-            $pdo->prepare("INSERT INTO activity_log (staff_id, action, dokumen_id, description, ip_address) VALUES (?, 'create_doc', ?, ?, ?)")->execute([$staff_id, $doc_id, "Membuat dokumen: $no_surat", $_SERVER['REMOTE_ADDR']]);
-
-            $pdo->commit();
-            $success_msg = "Dokumen dan QR Code berhasil dibuat! (File PDF dapat diupload nanti)";
-            $last_token = $token;
-            $last_code = $code_6digit;
         } catch (PDOException $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
