@@ -68,11 +68,16 @@ perlindungan terhadap token yang terkirim tanpa TLS. Jangan longgarkan.
 - Mengubah field yang dikirim `almutqon` (`no_surat`, `jenis`, `perihal`,
   `penerima`, `tanggal_dokumen`, `jabatan_ttd`, `penandatangan`)
 - Mengubah `jenis` default atau format `verify_url` / `code_6digit`
+  (`code_6digit` adalah alias lama; field baru `verification_code` berisi nilai yang
+  sama. Alias tetap dikirim sampai `almutqon` memakai nama baru.)
+- Jenis dokumen kini dibaca dari tabel `document_types` (`app/Database/migrations`).
+  Menambah jenis cukup `INSERT` satu baris; `almutqon` boleh mengirim `jenis` baru
+  begitu barisnya ada. Menonaktifkan jenis (`is_active = 0`) membuat `create` ditolak 400.
 - Memindahkan shim `public/api/v1/` (konsumen memanggil lewat path itu)
 
 ## Verifikasi ulang
 
-Kontrak ini diuji manual pada 2026-09-30 dan lolos penuh. Untuk mengulang:
+Kontrak ini diuji otomatis oleh `tests/contract_test.php` (jalankan `tests/run.sh`; juga berjalan di CI pada setiap PR). Pengujian manual terakhir dari sisi `almutqon` dilakukan pada 2026-09-30. Untuk mengulang manual:
 
 1. Pastikan `VERIF_API_TOKEN` sama di kedua `.env` (bandingkan sidik jari).
 2. Panggil `verif_api('create', ...)` dari skrip yang me-`require`

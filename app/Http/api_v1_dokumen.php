@@ -37,7 +37,8 @@ function api_doc_payload(array $doc): array
         'no_surat' => (string) $doc['no_surat'],
         'jenis' => (string) ($doc['jenis'] ?? 'dokumen'),
         'token' => (string) $doc['token'],
-        'code_6digit' => (string) $doc['code_6digit'],
+        'code_6digit' => (string) $doc['verification_code'], // alias lama, dipakai almutqon
+        'verification_code' => (string) $doc['verification_code'],
         'verify_url' => APP_URL . '/index.php?token=' . $doc['token'],
         'status' => (string) $doc['status'],
         'has_pdf' => !empty($doc['pdf_path']),
@@ -74,7 +75,7 @@ if ($action === 'create') {
     $jabatanTtd = trim((string) ($input['jabatan_ttd'] ?? $input['jabatan'] ?? ''));
     $jenis = jenis_dokumen_from_input($input['jenis'] ?? null);
     if ($jenis === null) {
-        api_respond(400, ['success' => false, 'message' => 'Jenis tidak dikenali (' . implode('|', JENIS_DOKUMEN) . ').']);
+        api_respond(400, ['success' => false, 'message' => 'Jenis tidak dikenali (' . implode('|', jenis_dokumen_kode()) . ').']);
     }
     $penandatangan = trim((string) ($input['penandatangan'] ?? ''));
     if ($penandatangan === '') {
@@ -163,7 +164,7 @@ if ($action === 'create') {
         $doc = api_find_doc($pdo, '', $noSurat);
         api_respond(200, [
             'success' => true, 'action' => 'create', 'created' => true,
-            'data' => api_doc_payload($doc ?: ['id' => $docId, 'no_surat' => $noSurat, 'jenis' => $jenis, 'token' => $token, 'code_6digit' => $code, 'status' => 'active', 'pdf_path' => $pdfName]),
+            'data' => api_doc_payload($doc ?: ['id' => $docId, 'no_surat' => $noSurat, 'jenis' => $jenis, 'token' => $token, 'verification_code' => $code, 'status' => 'active', 'pdf_path' => $pdfName]),
         ]);
     } catch (\Throwable $t) {
         if ($pdo->inTransaction()) {

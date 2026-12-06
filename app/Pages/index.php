@@ -19,7 +19,7 @@ if ($token !== '' || $code !== '') {
     }
 }
 
-$documentColumns = 'id, token, code_6digit, no_surat, perihal, penerima, tanggal_dokumen, '
+$documentColumns = 'id, token, verification_code, no_surat, perihal, penerima, tanggal_dokumen, '
     . 'penandatangan, jabatan, status, pdf_path, waktu_pengesahan';
 
 if ($error_msg === '' && $token !== '') {
@@ -41,7 +41,7 @@ if ($error_msg === '' && $token !== '') {
     if (strlen($code) !== 6 || !ctype_alnum($code)) {
         $error_msg = 'Format kode verifikasi tidak valid.';
     } else {
-        $stmt = $pdo->prepare("SELECT {$documentColumns} FROM dokumen WHERE code_6digit = ? LIMIT 1");
+        $stmt = $pdo->prepare("SELECT {$documentColumns} FROM dokumen WHERE verification_code = ? LIMIT 1");
         $stmt->execute([$code]);
         $dokumen = $stmt->fetch();
         if (!$dokumen) {
@@ -186,7 +186,7 @@ $extraJs = ['assets/vendor/html5-qrcode.min.js', 'assets/vendor/sweetalert2.min.
             <div class="doc-grid">
                 <div class="doc-cell">
                     <p class="doc-cell__label">Kode Verifikasi</p>
-                    <p class="doc-cell__value mono" style="letter-spacing:.14em"><?= htmlspecialchars($dokumen['code_6digit']) ?></p>
+                    <p class="doc-cell__value mono" style="letter-spacing:.14em"><?= htmlspecialchars($dokumen['verification_code']) ?></p>
                 </div>
                 <div class="doc-cell">
                     <p class="doc-cell__label">Waktu Pengesahan</p>

@@ -104,9 +104,10 @@ $r = api($docFields);
 $d = $r['json']['data'] ?? [];
 check('create 200 + created:true', $r['status'] === 200 && ($r['json']['success'] ?? null) === true && ($r['json']['created'] ?? null) === true);
 check('create: action echo', ($r['json']['action'] ?? '') === 'create');
-check('create: kunci data lengkap', array_keys($d) === ['id', 'no_surat', 'jenis', 'token', 'code_6digit', 'verify_url', 'status', 'has_pdf'], json_encode(array_keys($d)));
+check('create: kunci data lengkap', array_keys($d) === ['id', 'no_surat', 'jenis', 'token', 'code_6digit', 'verification_code', 'verify_url', 'status', 'has_pdf'], json_encode(array_keys($d)));
 check('create: token 64 hex', isset($d['token']) && strlen($d['token']) === 64 && ctype_xdigit($d['token']));
 check('create: kode 6 karakter', isset($d['code_6digit']) && strlen($d['code_6digit']) === 6);
+check('create: verification_code sama dengan alias code_6digit', ($d['verification_code'] ?? '') === ($d['code_6digit'] ?? '-'));
 check('create: verify_url memuat token', isset($d['verify_url']) && str_ends_with($d['verify_url'], '/index.php?token=' . ($d['token'] ?? '?')));
 check('create: status active, tanpa pdf', ($d['status'] ?? '') === 'active' && ($d['has_pdf'] ?? null) === false && ($d['jenis'] ?? '') === 'dokumen');
 $token = (string) ($d['token'] ?? '');
@@ -127,6 +128,24 @@ $stmt = $pdo->prepare('SELECT nomor_urut, system_actor_id, staff_id FROM dokumen
 $stmt->execute([$noInvoice]);
 $row = $stmt->fetch();
 check('invoice: nomor_urut NULL, dicatat system actor', $row && $row['nomor_urut'] === null && $row['system_actor_id'] !== null && $row['staff_id'] === null);
+
+echo "Jenis dokumen dari tabel document_types\n";
+$pdo->exec("INSERT INTO document_types (code, label, uses_sequence, sort_order) VALUES ('kuitansi', 'Kuitansi', 0, 30), ('sertifikat', 'Sertifikat', 1, 40), ('arsip', 'Arsip lama', 0, 50)");
+$pdo->exec("UPDATE document_types SET is_active = 0 WHERE code = 'arsip'");
+$r = api(['jenis' => 'kuitansi', 'no_surat' => "KW-{$suffix}"] + $docFields);
+check('jenis baru tanpa ubah kode: kuitansi diterima', $r['status'] === 200 && ($r['json']['data']['jenis'] ?? '') === 'kuitansi');
+$stmt->execute(["KW-{$suffix}"]);
+$rowKw = $stmt->fetch();
+check('kuitansi (uses_sequence=0): nomor_urut NULL', is_array($rowKw) && array_key_exists('nomor_urut', $rowKw) && $rowKw['nomor_urut'] === null);
+$r = api(['jenis' => 'sertifikat', 'no_surat' => "SERT-A-{$suffix}"] + $docFields);
+$stmt->execute(["SERT-A-{$suffix}"]);
+$urutA = (int) ($stmt->fetch()['nomor_urut'] ?? 0);
+api(['jenis' => 'sertifikat', 'no_surat' => "SERT-B-{$suffix}"] + $docFields);
+$stmt->execute(["SERT-B-{$suffix}"]);
+$urutB = (int) ($stmt->fetch()['nomor_urut'] ?? 0);
+check('sertifikat (uses_sequence=1): urutan sendiri, terpisah dari dokumen', $urutA === 1 && $urutB === 2, "A={$urutA} B={$urutB}");
+check('jenis nonaktif ditolak 400', api(['jenis' => 'arsip', 'no_surat' => "AR-{$suffix}"] + $docFields)['status'] === 400);
+check('pesan galat jenis memuat daftar dari tabel', str_contains((string) (api(['jenis' => 'zzz', 'no_surat' => "ZZ-{$suffix}"] + $docFields)['json']['message'] ?? ''), 'kuitansi'));
 
 $noSuratBernomor = '7001/SK/2026';
 api(['no_surat' => $noSuratBernomor] + $docFields);

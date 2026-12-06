@@ -2,30 +2,58 @@
 declare(strict_types=1);
 
 /**
- * app/Support/jenis_dokumen.php — satu sumber kebenaran jenis dokumen.
+ * app/Support/jenis_dokumen.php — jenis dokumen, bersumber dari tabel `document_types`.
  *
- * `dokumen.jenis` dibatasi constraint CHECK di schema.sql. Pasangan nilai ini
- * hanya boleh disebut dari berkas ini; query yang membandingkan jenis di SQL
- * tetap memakai literal.
+ * Menambah jenis baru cukup menambah satu baris di `document_types` (lewat
+ * migrasi) tanpa mengubah kode:
  *
- * Makna:
- *   dokumen  — surat/sertifikat resmi, punya nomor urut
- *   invoice  — struk/invoice, tidak punya nomor urut (nomor_urut = NULL)
+ *   INSERT INTO document_types (code, label, uses_sequence, sort_order)
+ *   VALUES ('kuitansi', 'Kuitansi', 0, 30);
  *
- * Menambah jenis baru berarti: tambah di JENIS_DOKUMEN, lalu migrasi yang
- * mengganti constraint CHECK `dokumen_jenis_check`. Mengubah hanya kode saja
- * akan ditolak database.
+ * Kolom:
+ *   code           nilai yang disimpan di `dokumen.jenis` (huruf kecil, angka, garis bawah)
+ *   uses_sequence  1 = dokumen bernomor urut resmi (surat/sertifikat), 0 = tanpa nomor urut
+ *   is_active      0 = tidak lagi diterima untuk dokumen baru; dokumen lama tetap valid
+ *
+ * Jenis bawaan: `dokumen` (bernomor urut) dan `invoice` (tanpa nomor urut).
  */
-
-/** Nilai yang sah, urutan menentukan tampilan pada select box. */
-const JENIS_DOKUMEN = ['dokumen', 'invoice'];
 
 /** Nilai bawaan bila pemanggil tidak mengirim jenis sama sekali. */
 const JENIS_DOKUMEN_DEFAULT = 'dokumen';
 
 /**
+ * Semua jenis dokumen aktif, urut sort_order, dikunci oleh code. Di-cache per request.
+ *
+ * @return array<string, array{code: string, label: string, uses_sequence: int}>
+ */
+function jenis_dokumen_semua(): array
+{
+    static $cache = null;
+    if ($cache === null) {
+        global $pdo;
+        $cache = [];
+        $rows = $pdo->query('SELECT code, label, uses_sequence FROM document_types WHERE is_active = 1 ORDER BY sort_order, code')->fetchAll();
+        foreach ($rows as $row) {
+            $cache[(string) $row['code']] = [
+                'code' => (string) $row['code'],
+                'label' => (string) $row['label'],
+                'uses_sequence' => (int) $row['uses_sequence'],
+            ];
+        }
+    }
+
+    return $cache;
+}
+
+/** Daftar kode jenis aktif, mis. ['dokumen', 'invoice']. */
+function jenis_dokumen_kode(): array
+{
+    return array_keys(jenis_dokumen_semua());
+}
+
+/**
  * Bersihkan input dari request: lowercase + trim.
- * Mengembalikan null bila nilainya di luar daftar yang sah.
+ * Mengembalikan null bila nilainya di luar daftar jenis aktif.
  */
 function jenis_dokumen_from_input(mixed $value): ?string
 {
@@ -34,12 +62,12 @@ function jenis_dokumen_from_input(mixed $value): ?string
         $jenis = JENIS_DOKUMEN_DEFAULT;
     }
 
-    return in_array($jenis, JENIS_DOKUMEN, true) ? $jenis : null;
+    return isset(jenis_dokumen_semua()[$jenis]) ? $jenis : null;
 }
 
 /**
  * Sama seperti jenis_dokumen_from_input(), tetapi memakai nilai bawaan bila
- * input kosong. Untuk kasus di mana jenis memang opsional.
+ * input tidak sah. Untuk kasus di mana jenis memang opsional.
  */
 function jenis_dokumen_or_default(mixed $value): string
 {
@@ -51,8 +79,11 @@ function jenis_dokumen_valid(mixed $value): bool
     return jenis_dokumen_from_input($value) !== null;
 }
 
-/** Apakah jenis ini memakai nomor urut resmi? */
+/** Apakah jenis ini memakai nomor urut resmi? Jenis tak dikenal dianggap bernomor (perilaku lama). */
 function jenis_dokumen_bernomor(string $jenis): bool
 {
-    return jenis_dokumen_or_default($jenis) !== 'invoice';
+    $semua = jenis_dokumen_semua();
+    $jenis = strtolower(trim($jenis));
+
+    return !isset($semua[$jenis]) || $semua[$jenis]['uses_sequence'] === 1;
 }
