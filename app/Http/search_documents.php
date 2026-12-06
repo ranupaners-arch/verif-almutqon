@@ -26,30 +26,9 @@ if (mb_strlen($q) > 255) {
 $status = (string) ($_GET['status'] ?? '');
 $status = in_array($status, ['active', 'revoked'], true) ? $status : '';
 
-$where = ["d.jenis = 'dokumen'"];
-$params = [];
-if ($q !== '') {
-    $where[] = '(d.no_surat ILIKE ? OR d.perihal ILIKE ? OR d.penerima ILIKE ?)';
-    $like = '%' . $q . '%';
-    $params = [$like, $like, $like];
-}
-if ($status !== '') {
-    $where[] = 'd.status = ?';
-    $params[] = $status;
-}
-$where_sql = implode(' AND ', $where);
-
-$countStmt = $pdo->prepare("SELECT COUNT(*) FROM dokumen d WHERE $where_sql");
-$countStmt->execute($params);
-$total = (int) $countStmt->fetchColumn();
-
-$docStmt = $pdo->prepare("SELECT d.*, COALESCE(s.nama_lengkap, sa.display_name) AS staff_name
-    FROM dokumen d LEFT JOIN staff s ON d.staff_id = s.id LEFT JOIN system_actors sa ON d.system_actor_id = sa.id
-    WHERE $where_sql
-    ORDER BY (d.nomor_urut IS NULL), d.nomor_urut DESC
-    LIMIT 100");
-$docStmt->execute($params);
-$docs = $docStmt->fetchAll();
+$daftar = dokumen_daftar($pdo, 'dokumen', $q, $status, 100, 1);
+$docs = $daftar['docs'];
+$total = $daftar['total'];
 
 ob_start();
 if ($docs) {

@@ -85,6 +85,19 @@ check('data_invoice memuat invoice', str_contains(web('GET', '/data_invoice.php'
 check('dashboard memuat dokumen, bukan invoice', ($b = web('GET', '/dashboard.php')['body']) && str_contains($b, $noDok) && !str_contains($b, $noInv));
 check('audit_log memuat aktivitas API', str_contains(web('GET', '/audit_log.php')['body'], 'API v1'));
 
+echo "Paginasi dan filter dashboard\n";
+for ($i = 1; $i <= 11; $i++) {
+    api('/api/v1/dokumen.php', ['no_surat' => "PAGE-{$suffix}-{$i}"] + $dok);
+}
+$r = web('GET', '/dashboard.php?page=999');
+check('halaman di luar rentang dijepit ke halaman terakhir', preg_match('#(\d+) / (\d+)#', $r['body'], $pm) === 1 && $pm[1] === $pm[2] && (int) $pm[2] >= 2, json_encode($pm ?? []));
+$r = web('GET', '/dashboard.php?q=' . rawurlencode("page-{$suffix}-1") . '&status=active');
+check('pencarian + filter status di dashboard', str_contains($r['body'], "PAGE-{$suffix}-1") && !str_contains($r['body'], $noDok));
+$r = web('GET', '/dashboard.php?q=' . rawurlencode("page-{$suffix}") . '&status=revoked');
+check('filter dicabut tidak memuat dokumen aktif', !str_contains($r['body'], "PAGE-{$suffix}-1"));
+$r = web('GET', '/dashboard.php?status=bukan-status&page=abc');
+check('status dan page tidak valid tidak merusak halaman', $r['status'] === 200 && !str_contains($r['body'], 'Fatal error'));
+
 echo "Pencarian dengan sesi\n";
 $r = web('GET', '/api/search_documents.php?q=' . rawurlencode('perihal campuran'));
 check('search_documents: tidak peka huruf besar-kecil', $r['status'] === 200 && ($r['json']['total'] ?? 0) >= 1 && str_contains((string) ($r['json']['html'] ?? ''), $noDok));

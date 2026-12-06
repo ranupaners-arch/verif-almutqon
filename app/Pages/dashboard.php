@@ -37,63 +37,12 @@ $navActive = 'dashboard';
 
 // 2. HANDLE BUAT DOKUMEN BARU (TANPA PDF)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf() && isset($_POST['no_surat']) && !isset($_POST['action'])) {
-    $no_surat = trim($_POST['no_surat']);
-    $perihal = trim($_POST['perihal']);
-    $penerima = trim($_POST['penerima']);
-    $tanggal = trim($_POST['tanggal_dokumen']);
-    $jabatan_ttd = trim($_POST['jabatan_ttd']);
-
-    $tanggal_ok = false;
-    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $tanggal, $tp)) {
-        $tanggal_ok = checkdate((int) $tp[2], (int) $tp[3], (int) $tp[1]);
-    }
-
-    $validasi_dokumen = '';
-    if ($no_surat === '' || strlen($no_surat) > 255) {
-        $validasi_dokumen = 'Nomor surat wajib diisi (maksimal 255 karakter).';
-    } elseif ($perihal === '' || strlen($perihal) > 255) {
-        $validasi_dokumen = 'Perihal wajib diisi (maksimal 255 karakter).';
-    } elseif ($penerima === '' || strlen($penerima) > 255) {
-        $validasi_dokumen = 'Penerima wajib diisi (maksimal 255 karakter).';
-    } elseif (!$tanggal_ok) {
-        $validasi_dokumen = 'Tanggal dokumen tidak valid.';
-    } elseif ($jabatan_ttd === '' || strlen($jabatan_ttd) > 255) {
-        $validasi_dokumen = 'Jabatan penandatangan wajib diisi (maksimal 255 karakter).';
-    }
-
-    if ($validasi_dokumen) {
-        $error_msg = $validasi_dokumen;
-    } else {
-        $stmt = $pdo->prepare("SELECT id FROM dokumen WHERE no_surat = ?"); 
-        $stmt->execute([$no_surat]);
-        if ($stmt->fetch()) { 
-            $error_msg = "Nomor surat $no_surat sudah terdaftar!"; 
-        } else {
-        try {
-            $pdo->beginTransaction();
-            $created = document_insert($pdo, [
-                'no_surat' => $no_surat, 'perihal' => $perihal, 'penerima' => $penerima,
-                'tanggal' => $tanggal, 'penandatangan' => $staff_nama, 'jabatan' => $jabatan_ttd,
-                'jenis' => 'dokumen', 'staff_id' => $staff_id, 'system_actor_id' => null,
-                'log_description' => "Membuat dokumen: $no_surat", 'ip' => (string) $_SERVER['REMOTE_ADDR'],
-            ]);
-            if ($created === null) {
-                $pdo->rollBack();
-                $error_msg = "Nomor surat $no_surat sudah terdaftar!";
-            } else {
-                $pdo->commit();
-                $success_msg = "Dokumen dan QR Code berhasil dibuat! (File PDF dapat diupload nanti)";
-                $last_token = $created['token'];
-                $last_code = $created['code'];
-            }
-        } catch (PDOException $e) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-            error_log('Membuat dokumen gagal: ' . $e->getMessage());
-            $error_msg = 'Gagal menyimpan dokumen. Silakan coba lagi.';
-        }
-    }
+    $buat = dokumen_aksi_buat($pdo, $staff_id, $staff_nama);
+    $success_msg = $buat['success'];
+    $error_msg = $buat['error'];
+    if ($buat['token'] !== '') {
+        $last_token = $buat['token'];
+        $last_code = $buat['code'];
     }
 }
 
@@ -125,33 +74,12 @@ if ($redirect_err !== '' && $error_msg === '') {
 // FETCH DATA — filter (status) + cari (q) + pagination
 $q = trim((string) ($_GET['q'] ?? ''));
 $statusF = (string) ($_GET['status'] ?? '');
-$statusF = in_array($statusF, ['active', 'revoked'], true) ? $statusF : '';
-$perPage = 10;
-$curPage = max(1, (int) ($_GET['page'] ?? 1));
-
-$where = ["d.jenis = 'dokumen'"];
-$params = [];
-if ($q !== '') {
-    $where[] = '(d.no_surat ILIKE ? OR d.perihal ILIKE ? OR d.penerima ILIKE ?)';
-    $like = '%' . $q . '%';
-    array_push($params, $like, $like, $like);
-}
-if ($statusF !== '') {
-    $where[] = 'd.status = ?';
-    $params[] = $statusF;
-}
-$whereSql = implode(' AND ', $where);
-
-$stmt = $pdo->prepare("SELECT COUNT(*) FROM dokumen d WHERE $whereSql");
-$stmt->execute($params);
-$totalDocs = (int) $stmt->fetchColumn();
-$totalPages = max(1, (int) ceil($totalDocs / $perPage));
-$curPage = min($curPage, $totalPages);
-$offset = ($curPage - 1) * $perPage;
-
-$stmt = $pdo->prepare("SELECT d.*, COALESCE(s.nama_lengkap, sa.display_name) AS staff_name FROM dokumen d LEFT JOIN staff s ON d.staff_id = s.id LEFT JOIN system_actors sa ON d.system_actor_id = sa.id WHERE $whereSql ORDER BY (d.nomor_urut IS NULL), d.nomor_urut DESC LIMIT $perPage OFFSET $offset");
-$stmt->execute($params);
-$docs = $stmt->fetchAll();
+$daftar = dokumen_daftar($pdo, 'dokumen', $q, $statusF, 10, (int) ($_GET['page'] ?? 1));
+$statusF = $daftar['status'];
+$docs = $daftar['docs'];
+$totalDocs = $daftar['total'];
+$totalPages = $daftar['pages'];
+$curPage = $daftar['page'];
 
 $buildQs = function (array $extra = []) use ($q, $statusF) {
     $arr = $extra;
@@ -160,39 +88,13 @@ $buildQs = function (array $extra = []) use ($q, $statusF) {
     return http_build_query($arr);
 };
 
-$stmt = $pdo->query("SELECT MAX(CASE WHEN jenis = 'dokumen' THEN nomor_urut END) AS last_num, COUNT(*) FILTER (WHERE jenis = 'dokumen') AS total, COUNT(*) FILTER (WHERE jenis = 'invoice') AS invoice FROM dokumen"); 
-$stats = $stmt->fetch();
-
-// Jumlah dokumen yang dibuat oleh staff yang sedang login.
-$stmt = $pdo->prepare("SELECT COUNT(*) as cnt FROM dokumen WHERE staff_id = ? AND jenis = 'dokumen'");
-$stmt->execute([$staff_id]);
-$my_count = (int) ($stmt->fetch()['cnt'] ?? 0);
+$stats = dokumen_statistik($pdo);
+$my_count = dokumen_jumlah_milik_staf($pdo, $staff_id);
 
 // Ringkasan operasional hanya untuk pengelola. Semua kondisi memakai data
 // yang memang sudah ada agar tidak menambah proses manual bagi staff.
-$operational = ['missing_pdf' => 0, 'revoked' => 0, 'today' => 0];
-$staff_summary = [];
-if ($is_admin_or_direktur) {
-    $stmt = $pdo->query("SELECT
-        SUM(CASE WHEN jenis = 'dokumen' AND status = 'active' AND (pdf_path IS NULL OR pdf_path = '') THEN 1 ELSE 0 END) AS missing_pdf,
-        SUM(CASE WHEN status = 'revoked' THEN 1 ELSE 0 END) AS revoked,
-        SUM(CASE WHEN created_at::date = CURRENT_DATE THEN 1 ELSE 0 END) AS today
-        FROM dokumen");
-    $operational = $stmt->fetch() ?: $operational;
-}
-if ($staff_role === 'direktur') {
-    $stmt = $pdo->query("SELECT s.nama_lengkap, s.jabatan,
-        SUM(CASE WHEN d.jenis = 'dokumen' THEN 1 ELSE 0 END) AS document_count,
-        SUM(CASE WHEN d.jenis = 'invoice' THEN 1 ELSE 0 END) AS invoice_count,
-        MAX(d.created_at) AS last_document_at
-        FROM staff s
-        LEFT JOIN dokumen d ON d.staff_id = s.id
-        WHERE s.is_active = 1
-        GROUP BY s.id, s.nama_lengkap, s.jabatan
-        ORDER BY document_count DESC, last_document_at DESC NULLS LAST, s.nama_lengkap ASC
-        LIMIT 6");
-    $staff_summary = $stmt->fetchAll();
-}
+$operational = $is_admin_or_direktur ? dokumen_ringkasan_operasional($pdo) : ['missing_pdf' => 0, 'revoked' => 0, 'today' => 0];
+$staff_summary = $staff_role === 'direktur' ? dokumen_ringkasan_per_staf($pdo) : [];
 
 // Shell variables
 $pageTitle = 'Dashboard';
