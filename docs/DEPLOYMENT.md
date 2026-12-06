@@ -42,10 +42,10 @@ justru bisa diunduh. Karena itu:
 | Kebutuhan | Minimum | Catatan |
 |---|---|---|
 | PHP | 8.1 | 8.2/8.3/8.4 aman. Di bawah 8.1 muncul halaman VERSION notice, bukan fatal error |
-| Ekstensi | `pdo_mysql`, `fileinfo`, `mbstring` | wajib; seluruhnya diperiksa `diagnosa.php` |
+| Ekstensi | `pdo_pgsql`, `fileinfo`, `mbstring` | wajib; seluruhnya diperiksa `diagnosa.php` |
 | `upload_max_filesize` | 12M | PDF maksimum 10 MB, diberi jeda agar tidak tertolak |
 | `post_max_size` | 14M | selalu lebih besar dari `upload_max_filesize` |
-| Database | MySQL 5.7+ / MariaDB 10.3+ | dipakai `utf8mb4` |
+| Database | PostgreSQL 14+ | butuh ekstensi `citext` (bawaan paket `contrib`/`postgresql-contrib`) |
 | `.htaccess` | `AllowOverride` minimal `Options`, `FileInfo`, `Limit` | hanya relevan di Opsi B |
 
 Nilai `upload_max_filesize` pada shared hosting biasanya diatur lewat
@@ -91,8 +91,8 @@ APP_URL=https://domain-anda.id
 APP_SECRET_KEY=<64+ karakter acak>
 APP_SETUP_TOKEN=<64+ karakter acak>
 
-DB_HOST=<host mysql>
-DB_PORT=3306
+DB_HOST=<host postgresql>
+DB_PORT=5432
 DB_DATABASE=<nama database>
 DB_USERNAME=<user khusus>
 DB_PASSWORD=<password kuat>
@@ -124,29 +124,38 @@ dipercaya secara default karena pemanggil bisa mengirimnya sendiri.
 
 ---
 
-## 5. Instalasi database (phpMyAdmin)
+## 5. Instalasi database (PostgreSQL)
 
-Tidak ada wizard installer. Dua langkah manual:
+Tidak ada wizard installer. Langkah manual dengan `psql`:
 
-1. **Buat database + user** di panel hosting, beri izin pada database itu saja.
-2. **Import `app/Database/schema.sql`** lewat phpMyAdmin → menu Import.
+1. **Buat user dan database** khusus aplikasi. User itu hanya boleh punya
+   akses ke database ini. Pemilik database yang menjalankan `schema.sql`
+   (ekstensi `citext` bersifat trusted sejak PostgreSQL 13, jadi tidak perlu
+   superuser).
 
-`schema.sql` sudah versi final dan mencakup tabel, indeks, serta
-`dokumen.jenis` (ENUM `dokumen`/`invoice`). Tidak perlu ALTER manual.
+   ```sql
+   CREATE USER verif WITH PASSWORD '<password kuat>';
+   CREATE DATABASE verif OWNER verif;
+   ```
 
-Lalu, dari **Terminal/SSH** (jika ada):
+2. **Jalankan schema:** `psql -U verif -h <host> verif -f app/Database/schema.sql`
+3. **Buat system actor** untuk API internal (`actor_key` harus sama dengan
+   `VERIF_API_SYSTEM_ACTOR_KEY` di `.env`):
 
-```bash
-php app/Database/migrate.php     # idempoten, aman diulang
-```
+   ```sql
+   INSERT INTO system_actors (actor_key, display_name) VALUES ('<actor key>', 'ALMUTQON Bridge (sistem)');
+   ```
 
-Bila tidak ada SSH, lewati — `migrate.php` hanya menyelaraskan
-`system_actors` dengan `.env`, dan baris system actor bisa dibuat manual
-lewat phpMyAdmin.
+`schema.sql` sudah versi final: tabel, indeks, constraint, dan trigger.
 
-**Perbarui aplikasi di server yang sudah berisi data:** jangan import ulang
-`schema.sql` (itu akan gagal atau merusak data). Backup dulu, lalu upload
-hanya source.
+**Keamanan database.** Biarkan PostgreSQL hanya mendengar di `localhost`
+(`listen_addresses = 'localhost'`) bila satu mesin dengan aplikasi. Jika DB di
+host lain, wajibkan TLS dengan `DB_SSLMODE=verify-full` dan batasi akses di
+`pg_hba.conf` ke IP aplikasi saja. Aktifkan enkripsi disk dan backup
+terenkripsi untuk data sensitif.
+
+**Perbarui aplikasi di server yang sudah berisi data:** jangan jalankan ulang
+`schema.sql` tanpa backup (`pg_dump`). Upload hanya source.
 
 **Migrasi PDF lama tidak berjalan otomatis.** Tinjau dulu:
 
@@ -205,7 +214,7 @@ php app/Support/check_deploy.php     # exit 1 bila ada butir GAGAL
 |---|---|
 | Halaman "Versi PHP perlu diperbarui" | pilih PHP 8.1+ di panel hosting |
 | "Konfigurasi server tidak lengkap" | `.env` tidak terbaca atau ada kunci wajib kosong. Lihat `storage/logs/` |
-| "Terjadi gangguan koneksi database" | `DB_HOST`/`DB_PORT`/user/salah. Cek juga apakah MySQL sudah aktif |
+| "Terjadi gangguan koneksi database" | `DB_HOST`/`DB_PORT`/user/salah. Cek juga apakah PostgreSQL sudah aktif dan `pdo_pgsql` termuat |
 | 404 untuk semua URL | Opsi B aktif tapi `mod_rewrite` mati. Pindah ke Opsi A |
 | Aset 404, HTML ada | `AllowOverride` tidak mengizinkan `RewriteRule` di `.htaccess` |
 | "Pemindai kamera tidak tersedia" | hanya informasi: kamera tidak bisa dipakai di perangkat itu. Verifikasi manual tetap jalan |

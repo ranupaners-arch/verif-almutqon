@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/run.sh — jalankan test kontrak API v1 + verifikasi publik.
 #
-# Menyalakan MariaDB sementara di Docker (data di tmpfs, hanya 127.0.0.1) dan
+# Menyalakan PostgreSQL sementara di Docker (data di tmpfs, hanya 127.0.0.1) dan
 # `php -S`, lalu menjalankan tests/contract_test.php. Semua kredensial dibuat
 # acak per proses dan hanya hidup di environment proses ini (tidak ditulis ke
 # disk, tidak menyentuh .env). Semua resource dibersihkan saat selesai.
@@ -11,8 +11,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DB_CONTAINER="verif-test-db"
-DB_IMAGE="${VERIF_TEST_DB_IMAGE:-mariadb:10.11}"
-DB_PORT="${VERIF_TEST_DB_PORT:-3307}"
+DB_IMAGE="${VERIF_TEST_DB_IMAGE:-postgres:18}"
+DB_PORT="${VERIF_TEST_DB_PORT:-5433}"
 APP_PORT="${VERIF_TEST_APP_PORT:-8099}"
 
 command -v docker >/dev/null || { echo "docker tidak ditemukan." >&2; exit 1; }
@@ -25,7 +25,6 @@ export DB_PORT
 export DB_DATABASE=verif_test
 export DB_USERNAME=verif
 export DB_PASSWORD="$(rand)"
-DB_ROOT_PASSWORD="$(rand)"
 
 export APP_ENV=testing
 export APP_DEBUG=false
@@ -42,6 +41,11 @@ export MAX_VERIFY_ATTEMPTS=1000
 STORAGE_DIR="$(mktemp -d)"
 mkdir -p "${STORAGE_DIR}/uploads" "${STORAGE_DIR}/logs"
 export APP_STORAGE_PATH="${STORAGE_DIR}"
+# Bila VERIF_TEST_APP_LOG diisi, log aplikasi (app_log) ikut disimpan di sebelahnya.
+if [[ -n "${VERIF_TEST_APP_LOG:-}" ]]; then
+    export APP_LOG_DIR="${VERIF_TEST_APP_LOG}.d"
+    mkdir -p "${APP_LOG_DIR}"
+fi
 
 PHP_PID=""
 cleanup() {
@@ -53,12 +57,11 @@ trap cleanup EXIT
 
 docker rm -f "${DB_CONTAINER}" >/dev/null 2>&1 || true
 docker run -d --rm --name "${DB_CONTAINER}" \
-    -e MARIADB_ROOT_PASSWORD="${DB_ROOT_PASSWORD}" \
-    -e MARIADB_DATABASE="${DB_DATABASE}" \
-    -e MARIADB_USER="${DB_USERNAME}" \
-    -e MARIADB_PASSWORD="${DB_PASSWORD}" \
-    --tmpfs /var/lib/mysql \
-    -p "127.0.0.1:${DB_PORT}:3306" \
+    -e POSTGRES_USER="${DB_USERNAME}" \
+    -e POSTGRES_PASSWORD="${DB_PASSWORD}" \
+    -e POSTGRES_DB="${DB_DATABASE}" \
+    --tmpfs /var/lib/postgresql \
+    -p "127.0.0.1:${DB_PORT}:5432" \
     "${DB_IMAGE}" >/dev/null
 
 echo "Menunggu database siap..."

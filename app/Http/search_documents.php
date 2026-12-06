@@ -29,7 +29,7 @@ $status = in_array($status, ['active', 'revoked'], true) ? $status : '';
 $where = ["d.jenis = 'dokumen'"];
 $params = [];
 if ($q !== '') {
-    $where[] = '(d.no_surat LIKE ? OR d.perihal LIKE ? OR d.penerima LIKE ?)';
+    $where[] = '(d.no_surat ILIKE ? OR d.perihal ILIKE ? OR d.penerima ILIKE ?)';
     $like = '%' . $q . '%';
     $params = [$like, $like, $like];
 }

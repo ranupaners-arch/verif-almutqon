@@ -68,16 +68,16 @@ $pdo = null;
 try {
     $pdo = new PDO(
         sprintf(
-            'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
+            'pgsql:host=%s;port=%s;dbname=%s',
             env_str('DB_HOST', ''),
-            env_str('DB_PORT', '3306'),
+            env_str('DB_PORT', '5432'),
             env_str('DB_DATABASE', '')
         ),
         env_str('DB_USERNAME', ''),
         env_str('DB_PASSWORD', ''),
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
     );
-    $pdo->exec('SET time_zone = ' . $pdo->quote((new DateTimeImmutable('now', new DateTimeZone(APP_TIMEZONE)))->format('P')));
+    $pdo->exec('SET TIME ZONE ' . $pdo->quote(APP_TIMEZONE));
 } catch (Throwable $e) {
     app_log('warning', 'diagnosa.php gagal terhubung: ' . $e->getMessage());
 }

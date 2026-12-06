@@ -4,18 +4,17 @@ declare(strict_types=1);
 /**
  * app/Support/jenis_dokumen.php — satu sumber kebenaran jenis dokumen.
  *
- * `dokumen.jenis` bertipe ENUM('dokumen','invoice'). Pasangan nilai ini hanya
- * boleh disebut dari berkas ini; kolom ENUM-nya tidak diubah, dan query yang
- * membandingkan jenis di SQL tetap memakai literal karena PDO tidak bisa
- * mengikat nilai ke dalam KOLOM ENUM tanpa mengubahnya.
+ * `dokumen.jenis` dibatasi constraint CHECK di schema.sql. Pasangan nilai ini
+ * hanya boleh disebut dari berkas ini; query yang membandingkan jenis di SQL
+ * tetap memakai literal.
  *
  * Makna:
  *   dokumen  — surat/sertifikat resmi, punya nomor urut
  *   invoice  — struk/invoice, tidak punya nomor urut (nomor_urut = NULL)
  *
- * Menambah jenis baru berarti: tambah di JENIS_DOKUMEN, ubah ENUM di
- * app/Database/schema.sql, lalu jalankan migrasi ALTER TABLE. Mengubah hanya
- * kode saja akan ditolak database.
+ * Menambah jenis baru berarti: tambah di JENIS_DOKUMEN, lalu migrasi yang
+ * mengganti constraint CHECK `dokumen_jenis_check`. Mengubah hanya kode saja
+ * akan ditolak database.
  */
 
 /** Nilai yang sah, urutan menentukan tampilan pada select box. */

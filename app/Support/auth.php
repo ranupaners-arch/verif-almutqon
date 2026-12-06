@@ -19,7 +19,7 @@ function staff_store_reset_token(PDO $pdo, string $email): string
     $stmt->execute([$email]);
 
     $stmt = $pdo->prepare(
-        'INSERT INTO password_resets (email, token, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 30 MINUTE))'
+        "INSERT INTO password_resets (email, token, expires_at) VALUES (?, ?, NOW() + INTERVAL '30 minutes')"
     );
     $stmt->execute([$email, $tokenHash]);
 

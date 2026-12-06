@@ -145,12 +145,16 @@ function pdf_upload_delete(?string $name): void
     }
 }
 
+/** Kunci advisory lock transaksi untuk menserialkan pembuatan nomor urut. */
+const DOCUMENT_NOMOR_URUT_LOCK = 7310001;
+
 /**
  * Sisipkan dokumen baru: hitung nomor urut, buat token + kode verifikasi,
  * insert, lalu catat activity_log.
  *
- * Wajib dipanggil di dalam transaksi milik pemanggil (nomor urut memakai
- * SELECT ... FOR UPDATE). Commit/rollback tetap tanggung jawab pemanggil.
+ * Wajib dipanggil di dalam transaksi milik pemanggil (nomor urut dikunci
+ * dengan pg_advisory_xact_lock yang dilepas saat commit/rollback).
+ * Commit/rollback tetap tanggung jawab pemanggil.
  *
  * Kunci $d: no_surat, perihal, penerima, tanggal, penandatangan, jabatan,
  * jenis, staff_id (?int), system_actor_id (?int), log_description, ip.
@@ -165,22 +169,29 @@ function document_insert(PDO $pdo, array $d): ?array
         if (preg_match('/^(\d+)/', (string) $d['no_surat'], $m)) {
             $nomorUrut = (int) $m[1];
         } else {
-            $last = $pdo->query("SELECT MAX(nomor_urut) AS max_urut FROM dokumen WHERE jenis = 'dokumen' FOR UPDATE")->fetch();
+            // MAX() tidak boleh dikombinasikan dengan FOR UPDATE di PostgreSQL;
+            // lock advisory menjaga dua request tidak mendapat nomor yang sama.
+            $pdo->prepare('SELECT pg_advisory_xact_lock(?)')->execute([DOCUMENT_NOMOR_URUT_LOCK]);
+            $last = $pdo->query("SELECT MAX(nomor_urut) AS max_urut FROM dokumen WHERE jenis = 'dokumen'")->fetch();
             $nomorUrut = (int) ($last['max_urut'] ?? 0) + 1;
         }
     }
 
     $token = hash_hmac('sha256', $d['no_surat'] . $d['penerima'] . $d['tanggal'] . time(), APP_SECRET_KEY);
-    $stmt = $pdo->prepare("INSERT INTO dokumen (token, code_6digit, nomor_urut, jenis, no_surat, perihal, penerima, tanggal_dokumen, penandatangan, jabatan, staff_id, system_actor_id, status, pdf_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NULL)");
+    $stmt = $pdo->prepare("INSERT INTO dokumen (token, code_6digit, nomor_urut, jenis, no_surat, perihal, penerima, tanggal_dokumen, penandatangan, jabatan, staff_id, system_actor_id, status, pdf_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NULL) RETURNING id");
 
     // Kode verifikasi UNIQUE: ulangi dengan kode baru bila yang bentrok adalah kode.
+    // Di PostgreSQL galat unik membatalkan seluruh transaksi, jadi tiap percobaan
+    // dibungkus SAVEPOINT agar transaksi pemanggil tetap bisa dilanjutkan.
     $attempts = 5;
     for ($i = 1; $i <= $attempts; $i++) {
         $code = strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
+        $pdo->exec('SAVEPOINT document_insert');
         try {
             $stmt->execute([$token, $code, $nomorUrut, $d['jenis'], $d['no_surat'], $d['perihal'], $d['penerima'], $d['tanggal'], $d['penandatangan'], $d['jabatan'], $d['staff_id'], $d['system_actor_id']]);
         } catch (PDOException $e) {
-            if ($e->getCode() !== '23000') {
+            $pdo->exec('ROLLBACK TO SAVEPOINT document_insert');
+            if ($e->getCode() !== '23505') {
                 throw $e;
             }
             if (!str_contains($e->getMessage(), 'code_6digit')) {
@@ -191,8 +202,9 @@ function document_insert(PDO $pdo, array $d): ?array
             }
             continue;
         }
+        $pdo->exec('RELEASE SAVEPOINT document_insert');
 
-        $id = (int) $pdo->lastInsertId();
+        $id = (int) $stmt->fetchColumn();
         $pdo->prepare("INSERT INTO activity_log (staff_id, system_actor_id, action, dokumen_id, description, ip_address) VALUES (?, ?, 'create_doc', ?, ?, ?)")
             ->execute([$d['staff_id'], $d['system_actor_id'], $id, $d['log_description'], $d['ip']]);
 

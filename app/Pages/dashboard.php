@@ -132,7 +132,7 @@ $curPage = max(1, (int) ($_GET['page'] ?? 1));
 $where = ["d.jenis = 'dokumen'"];
 $params = [];
 if ($q !== '') {
-    $where[] = '(d.no_surat LIKE ? OR d.perihal LIKE ? OR d.penerima LIKE ?)';
+    $where[] = '(d.no_surat ILIKE ? OR d.perihal ILIKE ? OR d.penerima ILIKE ?)';
     $like = '%' . $q . '%';
     array_push($params, $like, $like, $like);
 }
@@ -160,7 +160,7 @@ $buildQs = function (array $extra = []) use ($q, $statusF) {
     return http_build_query($arr);
 };
 
-$stmt = $pdo->query("SELECT MAX(CASE WHEN jenis = 'dokumen' THEN nomor_urut END) AS last_num, SUM(jenis = 'dokumen') AS total, SUM(jenis = 'invoice') AS invoice FROM dokumen"); 
+$stmt = $pdo->query("SELECT MAX(CASE WHEN jenis = 'dokumen' THEN nomor_urut END) AS last_num, COUNT(*) FILTER (WHERE jenis = 'dokumen') AS total, COUNT(*) FILTER (WHERE jenis = 'invoice') AS invoice FROM dokumen"); 
 $stats = $stmt->fetch();
 
 // Jumlah dokumen yang dibuat oleh staff yang sedang login.
@@ -176,7 +176,7 @@ if ($is_admin_or_direktur) {
     $stmt = $pdo->query("SELECT
         SUM(CASE WHEN jenis = 'dokumen' AND status = 'active' AND (pdf_path IS NULL OR pdf_path = '') THEN 1 ELSE 0 END) AS missing_pdf,
         SUM(CASE WHEN status = 'revoked' THEN 1 ELSE 0 END) AS revoked,
-        SUM(CASE WHEN DATE(created_at) = CURDATE() THEN 1 ELSE 0 END) AS today
+        SUM(CASE WHEN created_at::date = CURRENT_DATE THEN 1 ELSE 0 END) AS today
         FROM dokumen");
     $operational = $stmt->fetch() ?: $operational;
 }
@@ -189,7 +189,7 @@ if ($staff_role === 'direktur') {
         LEFT JOIN dokumen d ON d.staff_id = s.id
         WHERE s.is_active = 1
         GROUP BY s.id, s.nama_lengkap, s.jabatan
-        ORDER BY document_count DESC, last_document_at DESC, s.nama_lengkap ASC
+        ORDER BY document_count DESC, last_document_at DESC NULLS LAST, s.nama_lengkap ASC
         LIMIT 6");
     $staff_summary = $stmt->fetchAll();
 }

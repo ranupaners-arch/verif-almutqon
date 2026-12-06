@@ -27,9 +27,16 @@ $dbName = $databaseConfig['DB_DATABASE'];
 $dbUser = $databaseConfig['DB_USERNAME'];
 $dbPassword = (string) $dbPasswordValue;
 
+// Mode TLS ke server database (untuk DB di host lain). Kosong = bawaan driver.
+$dbSslMode = strtolower(trim((string) env_get('DB_SSLMODE', '')));
+if ($dbSslMode !== '' && !in_array($dbSslMode, ['disable', 'allow', 'prefer', 'require', 'verify-ca', 'verify-full'], true)) {
+    config_fail('DB_SSLMODE tidak valid.');
+}
+$dbDsn = "pgsql:host={$dbHost};port={$dbPort};dbname={$dbName}" . ($dbSslMode !== '' ? ";sslmode={$dbSslMode}" : '');
+
 try {
     $pdo = new PDO(
-        "mysql:host={$dbHost};port={$dbPort};dbname={$dbName};charset=utf8mb4",
+        $dbDsn,
         $dbUser,
         $dbPassword,
         [
@@ -45,16 +52,14 @@ try {
 }
 
 /**
- * Samakan zona waktu MySQL dengan APP_TIMEZONE.
+ * Samakan zona waktu sesi PostgreSQL dengan APP_TIMEZONE.
  *
- * Tanpa ini server ber-UTC akan menulis NOW() dalam UTC sementara PHP memakai
- * Asia/Jakarta, sehingga cap waktu pada dokumen dan label "WIB" tidak sinkron.
- * Offset dikirim sebagai "+07:00" (bukan "Asia/Jakarta") karena MySQL hanya
- * mengenali nama zona bila tabel timezone sudah dimuat di server.
+ * Tanpa ini NOW() dan DATE bergantung pada zona server database, sementara PHP
+ * memakai APP_TIMEZONE, sehingga cap waktu dan label "WIB" tidak sinkron.
+ * PostgreSQL mengenal nama zona IANA (mis. Asia/Jakarta) secara bawaan.
  */
 try {
-    $appTimezoneOffset = (new DateTimeImmutable('now', new DateTimeZone(APP_TIMEZONE)))->format('P');
-    $pdo->exec('SET time_zone = ' . $pdo->quote($appTimezoneOffset));
+    $pdo->exec('SET TIME ZONE ' . $pdo->quote(APP_TIMEZONE));
 } catch (Throwable $e) {
-    app_log('warning', 'Gagal menyamakan zona waktu MySQL: ' . $e->getMessage());
+    app_log('warning', 'Gagal menyamakan zona waktu database: ' . $e->getMessage());
 }

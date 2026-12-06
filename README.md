@@ -18,7 +18,7 @@ Aplikasi web untuk menerbitkan dan memverifikasi keaslian dokumen digital (serti
 ## Tech stack
 
 - PHP native (≥ 8.1), tanpa framework dan tanpa build step
-- MySQL 5.7+ / MariaDB 10.3+ (`utf8mb4`)
+- PostgreSQL 14+ lewat PDO (`pdo_pgsql`), dengan ekstensi `citext`
 - HTML, CSS, dan JavaScript vanilla (aset di-*self-host*, tanpa CDN)
 - `html5-qrcode`, `qr-code-styling`, dan `sweetalert2` (vendor JS lokal di `public/assets/vendor/`)
 - Konfigurasi lewat `.env`
@@ -26,9 +26,9 @@ Aplikasi web untuk menerbitkan dan memverifikasi keaslian dokumen digital (serti
 ## Menjalankan lokal
 
 1. Arahkan document root web server ke folder `public/`.
-2. Salin `.env.example` menjadi `.env`, lalu untuk lokal set `APP_ENV=development`, `APP_DEBUG=true`, dan `APP_URL=http://verif.almutqon.test` (produksi wajib `APP_ENV=production` + `APP_URL` HTTPS). Isi juga `APP_SECRET_KEY`, kredensial database, dan `VERIF_API_TOKEN` dengan nilai acak milikmu sendiri.
-3. Impor `app/Database/schema.sql` untuk database baru.
-4. Untuk database yang sudah ada, jalankan `php app/Database/migrate.php` setelah membuat backup.
+2. Salin `.env.example` menjadi `.env`, lalu untuk lokal set `APP_ENV=development`, `APP_DEBUG=true`, dan `APP_URL=http://localhost:8000` (produksi wajib `APP_ENV=production` + `APP_URL` HTTPS). Isi juga `APP_SECRET_KEY`, kredensial database, dan `VERIF_API_TOKEN` dengan nilai acak milikmu sendiri.
+3. Buat database kosong, lalu jalankan `psql "$DB_DATABASE" -f app/Database/schema.sql`. Buat baris `system_actors` yang `actor_key`-nya sama dengan `VERIF_API_SYSTEM_ACTOR_KEY`.
+4. Jangan menjalankan ulang `schema.sql` pada database berisi data tanpa backup.
 5. Pastikan PHP dapat menulis ke `storage/uploads/` dan `public/assets/avatars/`.
 6. Jalankan server bawaan PHP dari folder `public/` untuk uji cepat, misalnya `php -S localhost:8000`.
 
@@ -39,15 +39,17 @@ Panduan produksi lengkap tersedia di [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 ## Pemeriksaan
 
 ```bash
-find app public -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+find app public tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
 php app/Support/check_deploy.php
+tests/run.sh   # test kontrak API, dashboard, dan halaman staf (butuh Docker)
 ```
 
 ## Struktur folder
 
 - `public/` — document root publik; berisi shim ke `app/`, aset frontend (`assets/`), dan API publik (`api/`).
 - `app/Config/` — konfigurasi environment, path, dan versi PHP.
-- `app/Database/` — schema SQL dan skrip migrasi.
+- `app/Database/` — schema SQL (PostgreSQL) dan skrip migrasi.
+- `tests/` — test HTTP end-to-end; `tests/run.sh` menyalakan PostgreSQL sementara di Docker.
 - `app/Http/` — handler endpoint dan aksi dokumen/API (dipanggil lewat shim di `public/`).
 - `app/Pages/` — logic dan markup tiap halaman staf/publik.
 - `app/Support/` — helper (autentikasi, rate limiting, keamanan, mail, dll).
