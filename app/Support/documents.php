@@ -62,3 +62,142 @@ function resolve_pdf_path(?string $pdf_path): ?string
 
     return null;
 }
+
+/**
+ * Periksa berkas PDF yang diunggah (entri $_FILES) tanpa memindahkannya.
+ *
+ * Urutan pemeriksaan: kode error upload, ukuran, lalu ekstensi + MIME.
+ * Pemanggil yang menganggap berkas opsional cukup melewati pemeriksaan ini
+ * bila tidak ada berkas sama sekali.
+ *
+ * Kunci pesan: no_file, too_big, partial, failed, format. $messages menimpa
+ * teks bawaan per kunci (dashboard dan API memakai kalimat yang berbeda).
+ *
+ * @return array{error: string, tmp: string} error kosong bila berkas lolos.
+ */
+function pdf_upload_check(?array $file, array $messages = []): array
+{
+    $text = $messages + [
+        'no_file' => 'Field PDF wajib diisi.',
+        'too_big' => 'Ukuran PDF melebihi batas maksimal 10 MB.',
+        'partial' => 'PDF hanya terkirim sebagian.',
+        'failed' => 'Gagal menerima PDF.',
+        'format' => 'Format file harus PDF.',
+    ];
+
+    $code = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+    if ($code !== UPLOAD_ERR_OK) {
+        $key = match ($code) {
+            UPLOAD_ERR_NO_FILE => 'no_file',
+            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'too_big',
+            UPLOAD_ERR_PARTIAL => 'partial',
+            default => 'failed',
+        };
+
+        return ['error' => $text[$key], 'tmp' => ''];
+    }
+
+    if ((int) ($file['size'] ?? 0) > MAX_UPLOAD_BYTES) {
+        return ['error' => $text['too_big'], 'tmp' => ''];
+    }
+
+    $tmp = (string) ($file['tmp_name'] ?? '');
+    $ext = strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
+    $mime = $tmp !== '' ? (new finfo(FILEINFO_MIME_TYPE))->file($tmp) : false;
+    if ($ext !== 'pdf' || $mime !== 'application/pdf') {
+        return ['error' => $text['format'], 'tmp' => ''];
+    }
+
+    return ['error' => '', 'tmp' => $tmp];
+}
+
+/**
+ * Pindahkan PDF yang sudah lolos pdf_upload_check() ke UPLOAD_DIR dengan nama
+ * acak. Mengembalikan nama berkas (nilai untuk kolom `pdf_path`).
+ *
+ * @throws RuntimeException pesan 'mkdir' (folder gagal dibuat) atau 'move'
+ *                          (berkas gagal dipindah).
+ */
+function pdf_upload_store(string $tmpPath): string
+{
+    if (!is_dir(UPLOAD_DIR) && !mkdir(UPLOAD_DIR, 0755, true) && !is_dir(UPLOAD_DIR)) {
+        throw new RuntimeException('mkdir');
+    }
+
+    $name = uniqid('cert_') . '.pdf';
+    if (!move_uploaded_file($tmpPath, UPLOAD_DIR . '/' . $name)) {
+        throw new RuntimeException('move');
+    }
+
+    return $name;
+}
+
+/** Hapus berkas PDF di UPLOAD_DIR berdasarkan nama; kegagalan tidak fatal. */
+function pdf_upload_delete(?string $name): void
+{
+    $name = trim((string) $name);
+    if ($name === '') {
+        return;
+    }
+    $file = UPLOAD_DIR . '/' . basename($name);
+    if (is_file($file)) {
+        @unlink($file);
+    }
+}
+
+/**
+ * Sisipkan dokumen baru: hitung nomor urut, buat token + kode verifikasi,
+ * insert, lalu catat activity_log.
+ *
+ * Wajib dipanggil di dalam transaksi milik pemanggil (nomor urut memakai
+ * SELECT ... FOR UPDATE). Commit/rollback tetap tanggung jawab pemanggil.
+ *
+ * Kunci $d: no_surat, perihal, penerima, tanggal, penandatangan, jabatan,
+ * jenis, staff_id (?int), system_actor_id (?int), log_description, ip.
+ *
+ * @return array{id: int, token: string, code: string}|null null bila
+ *         no_surat sudah dipakai (mis. disalip request lain).
+ */
+function document_insert(PDO $pdo, array $d): ?array
+{
+    $nomorUrut = null;
+    if (jenis_dokumen_bernomor((string) $d['jenis'])) {
+        if (preg_match('/^(\d+)/', (string) $d['no_surat'], $m)) {
+            $nomorUrut = (int) $m[1];
+        } else {
+            $last = $pdo->query("SELECT MAX(nomor_urut) AS max_urut FROM dokumen WHERE jenis = 'dokumen' FOR UPDATE")->fetch();
+            $nomorUrut = (int) ($last['max_urut'] ?? 0) + 1;
+        }
+    }
+
+    $token = hash_hmac('sha256', $d['no_surat'] . $d['penerima'] . $d['tanggal'] . time(), APP_SECRET_KEY);
+    $stmt = $pdo->prepare("INSERT INTO dokumen (token, code_6digit, nomor_urut, jenis, no_surat, perihal, penerima, tanggal_dokumen, penandatangan, jabatan, staff_id, system_actor_id, status, pdf_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NULL)");
+
+    // Kode verifikasi UNIQUE: ulangi dengan kode baru bila yang bentrok adalah kode.
+    $attempts = 5;
+    for ($i = 1; $i <= $attempts; $i++) {
+        $code = strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
+        try {
+            $stmt->execute([$token, $code, $nomorUrut, $d['jenis'], $d['no_surat'], $d['perihal'], $d['penerima'], $d['tanggal'], $d['penandatangan'], $d['jabatan'], $d['staff_id'], $d['system_actor_id']]);
+        } catch (PDOException $e) {
+            if ($e->getCode() !== '23000') {
+                throw $e;
+            }
+            if (!str_contains($e->getMessage(), 'code_6digit')) {
+                return null;
+            }
+            if ($i === $attempts) {
+                throw $e;
+            }
+            continue;
+        }
+
+        $id = (int) $pdo->lastInsertId();
+        $pdo->prepare("INSERT INTO activity_log (staff_id, system_actor_id, action, dokumen_id, description, ip_address) VALUES (?, ?, 'create_doc', ?, ?, ?)")
+            ->execute([$d['staff_id'], $d['system_actor_id'], $id, $d['log_description'], $d['ip']]);
+
+        return ['id' => $id, 'token' => $token, 'code' => $code];
+    }
+
+    return null;
+}
