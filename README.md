@@ -25,14 +25,14 @@ Aplikasi web untuk menerbitkan dan memverifikasi keaslian dokumen digital (serti
 
 ## Menjalankan lokal
 
-1. Arahkan document root web server ke folder `public/`.
-2. Salin `.env.example` menjadi `.env`, lalu untuk lokal set `APP_ENV=development`, `APP_DEBUG=true`, dan `APP_URL=http://localhost:8000` (produksi wajib `APP_ENV=production` + `APP_URL` HTTPS). Isi juga `APP_SECRET_KEY`, kredensial database, dan `VERIF_API_TOKEN` dengan nilai acak milikmu sendiri.
-3. Buat database kosong, lalu jalankan `psql "$DB_DATABASE" -f app/Database/schema.sql`. Lalu jalankan `php app/Database/migrate.php` (menerapkan migrasi dan menyiapkan system actor dari `VERIF_API_SYSTEM_ACTOR_KEY`).
-4. Jangan menjalankan ulang `schema.sql` pada database berisi data; untuk pembaruan, backup lalu jalankan `migrate.php`.
-5. Pastikan PHP dapat menulis ke `storage/uploads/` dan `public/assets/avatars/`.
-6. Jalankan server bawaan PHP dari folder `public/` untuk uji cepat, misalnya `php -S localhost:8000`.
+Dua perintah (butuh Docker, PHP, dan `make`). Rincian dan pemecahan masalah ada di [docs/SETUP-LOKAL.md](docs/SETUP-LOKAL.md).
 
-Tidak ada langkah build (tidak ada `composer install` / `npm run build`) — berkas diunggah apa adanya ke hosting.
+```bash
+make setup   # sekali: PostgreSQL di Docker, .env, tabel, migrasi, akun login
+make dev     # setiap kali: nyalakan database dan server di http://localhost:8000
+```
+
+Ketik `make` untuk daftar perintah lain (`make test`, `make stop`, `make db`).
 
 Panduan produksi lengkap tersedia di [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
