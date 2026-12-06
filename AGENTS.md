@@ -222,7 +222,58 @@ Hindari:
 
 ## Git
 
-Sebelum commit:
+### Alur kerja
+
+Agent boleh membuat branch, commit, dan push branch tersebut. Agent tidak pernah merge. Pengguna yang me-review dan merge PR.
+
+Aturan:
+
+* Jangan commit atau push langsung ke `main`/`master`.
+* Setiap topik dikerjakan di branch sendiri yang dibuat dari `main` terbaru.
+* Jangan `git merge` ke `main`, jangan `git push --force`, jangan `git reset --hard`, jangan menimpa atau menghapus branch yang bukan dibuat agent.
+* Setelah push, buat atau siapkan PR (`gh pr create`) dengan base `main`, lalu berhenti. Jangan merge, jangan auto-merge, jangan menghapus branch remote.
+* Jangan push tag atau membuat release kecuali diminta secara eksplisit.
+* Push hanya ke remote `origin`, dan hanya setelah pemeriksaan di bagian "Sebelum commit" lolos.
+
+### Ukuran PR
+
+PR harus kecil dan mudah di-review:
+
+* Satu PR = satu topik/tujuan.
+* Target di bawah sekitar 400 baris diff dan 10 file, di luar file yang dihasilkan otomatis.
+* Jangan mencampur refactor, fitur baru, perbaikan bug, dan perubahan dokumentasi dalam satu PR.
+* Jika perubahan melebihi batas itu, pecah menjadi beberapa PR berurutan. Sebutkan urutan dan ketergantungannya di deskripsi PR.
+* Perubahan yang menyentuh schema database atau kontrak API v1 dengan `almutqon` harus berdiri sendiri dalam PR terpisah dan disebut jelas di deskripsi.
+
+### Penamaan branch
+
+Format: `<jenis>/<ringkasan-singkat>` huruf kecil dengan tanda hubung.
+
+Jenis: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`.
+
+```text
+refactor/upload-pdf-service
+fix/hapus-dokumen-urutan
+docs/aturan-git
+```
+
+### Commit
+
+* Satu commit = satu perubahan logis yang utuh. Jangan commit kode yang sengaja rusak.
+* Pesan commit ditulis dalam bahasa Indonesia, kalimat perintah, baris pertama maksimal sekitar 72 karakter, tanpa titik di akhir.
+* Jika perlu penjelasan, tambahkan baris kosong lalu isi yang menjelaskan alasan perubahan (mengapa, bukan sekadar apa).
+* **Tanpa co-author dan tanpa co-contributor.** Jangan menambahkan trailer `Co-authored-by`, `Co-developed-by`, `Signed-off-by`, atau penanda sejenis. Jangan menambahkan baris yang menyebut agent/AI sebagai penulis, di pesan commit maupun di deskripsi PR. Author dan committer adalah identitas git pengguna yang sudah dikonfigurasi. Jangan mengubah `user.name` atau `user.email`.
+* Jangan menyertakan secret, isi `.env`, atau data sensitif di pesan commit, deskripsi PR, maupun log.
+
+Contoh:
+
+```text
+Satukan logic upload PDF di documents.php
+Perbaiki urutan hapus file dan baris dokumen
+Tambah test kontrak API v1
+```
+
+### Sebelum commit
 
 ```bash
 git status
@@ -241,19 +292,24 @@ Pastikan tidak ada:
 * database dump sensitif
 * debug/backdoor files
 
-Jangan melakukan `git push` kecuali diminta secara eksplisit.
+Stage file secara eksplisit (`git add <path>`). Jangan memakai `git add .` atau `git add -A`.
 
-Gunakan commit message yang jelas, misalnya:
+### Sebelum push
 
-```text
-Improve document verification
-```
+1. `php -l` untuk setiap file PHP yang berubah.
+2. Jalankan `tests/run.sh` bila perubahan menyentuh `app/` atau `public/`. Semua pemeriksaan harus lolos.
+3. `git diff origin/main...HEAD --stat` untuk memastikan ukuran PR sesuai batas dan tidak ada file di luar topik.
+4. Branch sudah berbasis `main` terbaru (`git fetch origin` lalu `git rebase origin/main` bila perlu). Rebase hanya pada branch milik agent yang belum di-review.
 
-atau:
+### Deskripsi PR
 
-```text
-Fix document validation
-```
+Singkat dan jujur, dalam bahasa Indonesia:
+
+* Apa yang berubah dan mengapa.
+* File atau area yang terdampak.
+* Pemeriksaan yang dijalankan beserta hasilnya.
+* Hal yang belum bisa diverifikasi (misalnya jalur yang butuh login staf).
+* Dampak ke schema database atau kontrak API `almutqon`, jika ada.
 
 ## Testing
 
