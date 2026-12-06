@@ -128,7 +128,8 @@ if ($action === 'update_email') {
 
 if ($action === 'update_password') {
     $passwordHash = trim((string) ($input['password_hash'] ?? ''));
-    if ($passwordHash === '' || password_get_info($passwordHash)['algo'] === 0 || strlen($passwordHash) > 255) {
+    // algo bernilai null (PHP 8) atau 0 (PHP lama) bila string bukan hash password yang dikenal.
+    if ($passwordHash === '' || in_array(password_get_info($passwordHash)['algo'], [null, 0], true) || strlen($passwordHash) > 255) {
         api_respond(400, ['success' => false, 'message' => 'Hash password tidak valid.']);
     }
     if (!$ada) {

@@ -41,6 +41,7 @@ check('toggle direktur 403', api($staf, ['action' => 'toggle', 'nip' => 'DIR-UJI
 $r = api($staf, ['action' => 'update_email', 'nip' => $nip, 'almutqon_user_id' => $link, 'email' => "baru-{$suffix}@example.test"]);
 check('update_email 200', $r['status'] === 200 && ($r['json']['action'] ?? '') === 'update_email');
 check('update_email tidak valid 400', api($staf, ['action' => 'update_email', 'nip' => $nip, 'email' => 'x'])['status'] === 400);
+check('update_password hash tidak valid 400', api($staf, ['action' => 'update_password', 'nip' => $nip, 'password_hash' => 'bukan-hash'])['status'] === 400);
 $hash = password_hash('KataSandi123', PASSWORD_DEFAULT);
 check('update_password 200', api($staf, ['action' => 'update_password', 'nip' => $nip, 'almutqon_user_id' => $link, 'password_hash' => $hash])['status'] === 200);
 $r = api($staf, ['action' => 'update_profile', 'nip' => $nip, 'almutqon_user_id' => $link, 'nama_lengkap' => 'Profil Baru', 'email' => "profil-{$suffix}@example.test"]);
