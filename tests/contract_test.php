@@ -176,7 +176,10 @@ check('restore by no_surat 200 -> active', $r['status'] === 200 && ($r['json']['
 $page = http('GET', '/index.php?token=' . $token);
 check('token aktif: dokumen tampil, tanpa pesan galat', str_contains($page['body'], 'Penerima Uji') && !str_contains($page['body'], 'telah dicabut'));
 $page = http('GET', '/index.php?code=' . $code);
-check('kode 6 karakter aktif: dokumen tampil', str_contains($page['body'], 'Penerima Uji'));
+check('kode 6 karakter aktif: dokumen tampil, penerima disamarkan', str_contains($page['body'], $noSurat) && !str_contains($page['body'], 'Penerima Uji') && str_contains($page['body'], 'P******* U**'));
+check('kode 6 karakter: tidak ada tautan unduh PDF', !str_contains($page['body'], 'download.php') && str_contains($page['body'], 'pindai QR'));
+$page = http('GET', '/index.php?token=' . $token);
+check('token: penerima lengkap dan tautan unduh PDF tersedia', str_contains($page['body'], 'Penerima Uji') && str_contains($page['body'], 'download.php?id='));
 $page = http('GET', '/index.php?token=' . str_repeat('b', 64));
 check('token tak ada: pesan tidak ditemukan', str_contains($page['body'], 'tidak ditemukan'));
 $page = http('GET', '/index.php?token=bukan-token');

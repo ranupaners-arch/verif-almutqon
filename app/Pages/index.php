@@ -57,6 +57,9 @@ if ($error_msg === '' && $token !== '') {
 // Smart back button: Cek apakah user adalah staff yang sedang login
 $is_staff_logged_in = isset($_SESSION['is_staff']) && $_SESSION['is_staff'] === true;
 $back_url = $is_staff_logged_in ? 'dashboard.php' : 'index.php';
+// Token 64 hex (dari QR pada dokumen) atau sesi staf = akses penuh. Kode 6 karakter
+// hanya ±16 juta kemungkinan dan bisa ditebak: nama penerima disamarkan dan PDF tidak ditautkan.
+$akses_penuh = $token !== '' || $is_staff_logged_in;
 $pageTitleFull = 'AL MUTQON - Validasi Dokumen Digital';
 $extraCss = ['assets/portal.css'];
 $extraJs = ['assets/vendor/html5-qrcode.min.js', 'assets/vendor/sweetalert2.min.js'];
@@ -167,12 +170,14 @@ $extraJs = ['assets/vendor/html5-qrcode.min.js', 'assets/vendor/sweetalert2.min.
             </div>
 
             <div class="verify-actions">
-                <?php if (!empty($dokumen['pdf_path'])): ?>
+                <?php if (!empty($dokumen['pdf_path']) && $akses_penuh): ?>
                     <?php $dlToken = hash_hmac('sha256', 'download:' . (int) $dokumen['id'], APP_SECRET_KEY); ?>
                     <a href="download.php?id=<?= (int) $dokumen['id'] ?>&t=<?= $dlToken ?>" target="_blank" class="btn btn-primary">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                         Lihat / Unduh Surat Fisik Asli
                     </a>
+                <?php elseif (!empty($dokumen['pdf_path'])): ?>
+                    <button class="btn" disabled>PDF tersedia lewat pindai QR pada dokumen</button>
                 <?php else: ?>
                     <button class="btn" disabled>PDF Belum Diupload</button>
                 <?php endif; ?>
@@ -201,7 +206,7 @@ $extraJs = ['assets/vendor/html5-qrcode.min.js', 'assets/vendor/sweetalert2.min.
                 </div>
                 <div class="doc-cell">
                     <p class="doc-cell__label">Penerima</p>
-                    <p class="doc-cell__value"><?= htmlspecialchars($dokumen['penerima']) ?></p>
+                    <p class="doc-cell__value"><?= htmlspecialchars($akses_penuh ? $dokumen['penerima'] : mask_nama($dokumen['penerima'])) ?></p>
                 </div>
             </div>
 
