@@ -1,0 +1,32 @@
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl, fileinfo, mbstring, pdo_pgsql
+          coverage: none
+
+      - name: Periksa sintaks PHP
+        run: find app public tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+
+      - name: Jalankan test (PostgreSQL sementara di Docker)
+        run: tests/run.sh
