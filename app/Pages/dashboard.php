@@ -97,55 +97,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf() && isset($_POST['no_s
     }
 }
 
-// 3. HANDLE HAPUS DOKUMEN
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf() && ($_POST['action'] ?? '') === 'delete_document' && $is_admin_or_direktur) {
-    $id_hapus = filter_input(INPUT_POST, 'doc_id', FILTER_VALIDATE_INT);
-    if (!$id_hapus) {
-        $error_msg = 'ID dokumen tidak valid.';
-    } else {
-        $stmt = $pdo->prepare("SELECT pdf_path, no_surat FROM dokumen WHERE id = ?");
-        $stmt->execute([$id_hapus]);
-        $doc = $stmt->fetch();
-        if (!$doc) {
-            $error_msg = 'Dokumen tidak ditemukan.';
-        } else {
-            $filePath = STORAGE_PATH . '/uploads/' . basename((string) ($doc['pdf_path'] ?? ''));
-            if ($doc['pdf_path'] && file_exists($filePath)) {
-                unlink($filePath);
-            }
-            try {
-                $pdo->prepare("DELETE FROM dokumen WHERE id = ?")->execute([$id_hapus]);
-                $pdo->prepare("INSERT INTO activity_log (staff_id, action, dokumen_id, description, ip_address) VALUES (?, 'delete_document', ?, ?, ?)")
-                    ->execute([$staff_id, $id_hapus, "Menghapus dokumen: " . $doc['no_surat'], $_SERVER['REMOTE_ADDR']]);
-                header("Location: dashboard.php?msg=deleted");
-                exit;
-            } catch (PDOException $e) {
-                error_log('Menghapus dokumen gagal: ' . $e->getMessage());
-                $error_msg = 'Gagal menghapus dokumen. Silakan coba lagi.';
-            }
-        }
-    }
-}
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf() && in_array($_POST['action'] ?? '', ['revoke_document', 'restore_document'], true) && $is_admin_or_direktur) {
-    $id_cabut = filter_input(INPUT_POST, 'doc_id', FILTER_VALIDATE_INT);
-    $status_baru = ($_POST['action'] === 'revoke_document') ? 'revoked' : 'active';
-    if (!$id_cabut) {
-        $error_msg = 'ID dokumen tidak valid.';
-    } else {
-        try {
-            $pdo->prepare("UPDATE dokumen SET status = ? WHERE id = ?")->execute([$status_baru, $id_cabut]);
-            $desc = $status_baru === 'revoked'
-                ? "Mencabut dokumen ID: $id_cabut"
-                : "Mengaktifkan kembali dokumen ID: $id_cabut";
-            $pdo->prepare("INSERT INTO activity_log (staff_id, action, dokumen_id, description, ip_address) VALUES (?, ?, ?, ?, ?)")
-                ->execute([$staff_id, $status_baru === 'revoked' ? 'revoke_document' : 'restore_document', $id_cabut, $desc, $_SERVER['REMOTE_ADDR']]);
-            header('Location: dashboard.php?msg=' . ($status_baru === 'revoked' ? 'revoked' : 'restored'));
-            exit;
-        } catch (PDOException $e) {
-            error_log('Update status dokumen gagal: ' . $e->getMessage());
-            $error_msg = 'Gagal memperbarui status dokumen. Silakan coba lagi.';
-        }
+// 3. HAPUS / CABUT / AKTIFKAN DOKUMEN (via shared actions; redirect + pesan lewat sesi)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
+    $aksi_dokumen = (string) ($_POST['action'] ?? '');
+    if ($aksi_dokumen === 'delete_document') {
+        dokumen_aksi_hapus($pdo, $staff_id, $is_admin_or_direktur, 'dashboard.php');
+    } elseif (in_array($aksi_dokumen, ['revoke_document', 'restore_document'], true)) {
+        dokumen_aksi_status($pdo, $staff_id, $is_admin_or_direktur, 'dashboard.php');
     }
 }
 
@@ -157,6 +115,11 @@ if (isset($_GET['msg'])) {
     } elseif ($_GET['msg'] == 'restored') {
         $success_msg = 'Dokumen berhasil diaktifkan kembali.';
     }
+}
+
+$redirect_err = dokumen_ambil_pesan();
+if ($redirect_err !== '' && $error_msg === '') {
+    $error_msg = $redirect_err;
 }
 
 // FETCH DATA — filter (status) + cari (q) + pagination
