@@ -73,6 +73,77 @@ function dokumen_aksi_upload(PDO $pdo, int $staffId, bool $isAdminOrDirektur): a
     return ['success' => $success, 'error' => $error];
 }
 
+/**
+ * Buat dokumen baru (tanpa PDF) dari $_POST milik form dashboard.
+ * Pemanggil wajib sudah memeriksa sesi staf dan verify_csrf().
+ *
+ * @return array{success: string, error: string, token: string, code: string}
+ */
+function dokumen_aksi_buat(PDO $pdo, int $staffId, string $penandatangan): array
+{
+    $hasil = ['success' => '', 'error' => '', 'token' => '', 'code' => ''];
+
+    $no_surat = trim((string) ($_POST['no_surat'] ?? ''));
+    $perihal = trim((string) ($_POST['perihal'] ?? ''));
+    $penerima = trim((string) ($_POST['penerima'] ?? ''));
+    $tanggal = trim((string) ($_POST['tanggal_dokumen'] ?? ''));
+    $jabatan_ttd = trim((string) ($_POST['jabatan_ttd'] ?? ''));
+
+    $tanggal_ok = false;
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $tanggal, $tp)) {
+        $tanggal_ok = checkdate((int) $tp[2], (int) $tp[3], (int) $tp[1]);
+    }
+
+    if ($no_surat === '' || strlen($no_surat) > 255) {
+        $hasil['error'] = 'Nomor surat wajib diisi (maksimal 255 karakter).';
+    } elseif ($perihal === '' || strlen($perihal) > 255) {
+        $hasil['error'] = 'Perihal wajib diisi (maksimal 255 karakter).';
+    } elseif ($penerima === '' || strlen($penerima) > 255) {
+        $hasil['error'] = 'Penerima wajib diisi (maksimal 255 karakter).';
+    } elseif (!$tanggal_ok) {
+        $hasil['error'] = 'Tanggal dokumen tidak valid.';
+    } elseif ($jabatan_ttd === '' || strlen($jabatan_ttd) > 255) {
+        $hasil['error'] = 'Jabatan penandatangan wajib diisi (maksimal 255 karakter).';
+    }
+    if ($hasil['error'] !== '') {
+        return $hasil;
+    }
+
+    $stmt = $pdo->prepare('SELECT id FROM dokumen WHERE no_surat = ?');
+    $stmt->execute([$no_surat]);
+    if ($stmt->fetch()) {
+        $hasil['error'] = "Nomor surat $no_surat sudah terdaftar!";
+        return $hasil;
+    }
+
+    try {
+        $pdo->beginTransaction();
+        $created = document_insert($pdo, [
+            'no_surat' => $no_surat, 'perihal' => $perihal, 'penerima' => $penerima,
+            'tanggal' => $tanggal, 'penandatangan' => $penandatangan, 'jabatan' => $jabatan_ttd,
+            'jenis' => 'dokumen', 'staff_id' => $staffId, 'system_actor_id' => null,
+            'log_description' => "Membuat dokumen: $no_surat", 'ip' => (string) ($_SERVER['REMOTE_ADDR'] ?? 'cli'),
+        ]);
+        if ($created === null) {
+            $pdo->rollBack();
+            $hasil['error'] = "Nomor surat $no_surat sudah terdaftar!";
+            return $hasil;
+        }
+        $pdo->commit();
+        $hasil['success'] = 'Dokumen dan QR Code berhasil dibuat! (File PDF dapat diupload nanti)';
+        $hasil['token'] = $created['token'];
+        $hasil['code'] = $created['code'];
+    } catch (PDOException $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('Membuat dokumen gagal: ' . $e->getMessage());
+        $hasil['error'] = 'Gagal menyimpan dokumen. Silakan coba lagi.';
+    }
+
+    return $hasil;
+}
+
 function dokumen_aksi_hapus(PDO $pdo, int $staffId, bool $isAdminOrDirektur, string $kembali): void
 {
     $error_msg = '';
