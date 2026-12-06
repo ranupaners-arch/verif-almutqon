@@ -12,7 +12,8 @@ Aplikasi butuh dua hal yang berjalan bersamaan:
 | Database PostgreSQL | Docker (container `verif-dev-db`) | `127.0.0.1:5434` |
 | Aplikasi PHP | `php -S` (server bawaan PHP) | `http://localhost:8000` |
 
-Dua skrip di folder `scripts/` mengurus keduanya.
+Dua perintah `make` mengurus keduanya (di balik layar memakai skrip di folder `scripts/`).
+Ketik `make` tanpa argumen untuk melihat daftar perintah.
 
 ## Prasyarat
 
@@ -26,12 +27,13 @@ php -v
 - `docker info` harus menampilkan informasi, bukan galat. Bila Docker mati: `sudo systemctl start docker`.
 - PHP 8.1 atau lebih baru dengan ekstensi `pdo_pgsql`, `fileinfo`, `mbstring`, dan `gd`.
   Cek: `php -m | grep -E "pdo_pgsql|fileinfo|mbstring|gd"`.
+- `make` (cek: `make --version`).
 
 ## 1. Setup (sekali saja)
 
 ```bash
 cd ~/Projects/verif-almutqon
-scripts/dev-setup.sh
+make setup
 ```
 
 Skrip menjalankan lima langkah dan mencetak progresnya:
@@ -48,16 +50,16 @@ Skrip menolak jalan (tanpa mengubah apa pun) bila `.env` atau container sudah ad
 dipakai program lain. Untuk memakai port lain:
 
 ```bash
-VERIF_DEV_APP_PORT=8001 scripts/dev-setup.sh
+VERIF_DEV_APP_PORT=8001 make setup
 ```
 
 ## 2. Jalankan aplikasi
 
 ```bash
-scripts/dev-start.sh
+make dev
 ```
 
-Skrip menyalakan database (bila mati) lalu server PHP. Terminal akan terlihat "menggantung":
+Perintah ini menyalakan database (bila mati) lalu server PHP. Terminal akan terlihat "menggantung":
 itu normal karena server sedang berjalan. Biarkan terminal terbuka. Tekan `Ctrl+C` untuk berhenti.
 
 ## 3. Buka di browser
@@ -75,22 +77,21 @@ itu normal karena server sedang berjalan. Biarkan terminal terbuka. Tekan `Ctrl+
 
 | Mau | Perintah |
 |---|---|
-| Menyalakan lagi (setelah restart) | `scripts/dev-start.sh` |
+| Menyalakan lagi (setelah restart) | `make dev` |
 | Mematikan server | `Ctrl+C` di terminalnya |
-| Mematikan database | `docker stop verif-dev-db` |
-| Masuk ke database | `docker exec -it verif-dev-db psql -U verif -d verif` |
-| Menjalankan test | `tests/run.sh` (memakai database sementara sendiri, tidak menyentuh data lokalmu) |
+| Mematikan database | `make stop` |
+| Masuk ke database | `make db` |
+| Menjalankan test | `make test` (memakai database sementara sendiri, tidak menyentuh data lokalmu) |
 
 ## Mengulang dari nol
 
 Menghapus **semua data lokal** (dokumen, akun, log), lalu setup ulang:
 
 ```bash
-docker rm -f verif-dev-db
-docker volume rm verif-dev-pgdata
-rm .env
-scripts/dev-setup.sh
+make reset YA=1
 ```
+
+`YA=1` sengaja wajib agar tidak terhapus tanpa sengaja.
 
 ## Mencoba API
 
@@ -106,12 +107,12 @@ Rincian kontrak ada di [API-V1.md](API-V1.md).
 
 | Gejala | Penyebab dan solusi |
 |---|---|
-| `GAGAL: Port 8000 sudah dipakai` | Program lain memakai port itu. Setup dengan port lain: `VERIF_DEV_APP_PORT=8001 scripts/dev-setup.sh` |
-| `GAGAL: .env sudah ada` | Setup sudah pernah jalan. Pakai `scripts/dev-start.sh`, atau ulang dari nol (bagian di atas) |
+| `GAGAL: Port 8000 sudah dipakai` | Program lain memakai port itu. Setup dengan port lain: `VERIF_DEV_APP_PORT=8001 make setup` |
+| `GAGAL: .env sudah ada` | Setup sudah pernah jalan. Pakai `make dev`, atau ulang dari nol (bagian di atas) |
 | `GAGAL: Docker tidak berjalan` | `sudo systemctl start docker` |
 | Halaman "Konfigurasi server tidak lengkap" | `.env` hilang atau kosong. Ulang dari nol |
-| Halaman "Terjadi gangguan koneksi database" | Database mati. Jalankan `scripts/dev-start.sh` atau `docker start verif-dev-db` |
-| Upload PDF besar gagal | Jalankan lewat `scripts/dev-start.sh`; skrip itu menaikkan batas upload PHP ke 12 MB |
+| Halaman "Terjadi gangguan koneksi database" | Database mati. Jalankan `make dev` |
+| Upload PDF besar gagal | Jalankan lewat `make dev`; perintah itu menaikkan batas upload PHP ke 12 MB |
 | Lupa password `ADMIN-001` | `cat ~/.verif-dev-login`. Bila berkas hilang, ulang dari nol |
 | Galat lain | Lihat log aplikasi di `storage/logs/` (jangan bagikan isi `.env`) |
 

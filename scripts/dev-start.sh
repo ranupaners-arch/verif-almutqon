@@ -10,8 +10,8 @@ cd "${ROOT}"
 CONTAINER="${VERIF_DEV_CONTAINER:-verif-dev-db}"
 gagal() { echo "GAGAL: $*" >&2; exit 1; }
 
-[[ -f .env ]] || gagal ".env belum ada. Jalankan scripts/dev-setup.sh terlebih dahulu."
-docker container inspect "${CONTAINER}" >/dev/null 2>&1 || gagal "Container '${CONTAINER}' belum ada. Jalankan scripts/dev-setup.sh terlebih dahulu."
+[[ -f .env ]] || gagal ".env belum ada. Jalankan 'make setup' terlebih dahulu."
+docker container inspect "${CONTAINER}" >/dev/null 2>&1 || gagal "Container '${CONTAINER}' belum ada. Jalankan 'make setup' terlebih dahulu."
 
 docker start "${CONTAINER}" >/dev/null
 for _ in $(seq 1 60); do

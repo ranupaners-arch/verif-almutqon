@@ -30,7 +30,7 @@ docker info >/dev/null 2>&1 || gagal "Docker tidak berjalan. Coba: sudo systemct
 docker container inspect "${CONTAINER}" >/dev/null 2>&1 && gagal "Container '${CONTAINER}' sudah ada. Lihat docs/SETUP-LOKAL.md bagian 'Mengulang dari nol'."
 for port in "${APP_PORT}" "${DB_PORT}"; do
     if ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]${port}$"; then
-        gagal "Port ${port} sudah dipakai program lain. Pilih port lain, mis. VERIF_DEV_APP_PORT=8001 scripts/dev-setup.sh"
+        gagal "Port ${port} sudah dipakai program lain. Pilih port lain, mis. VERIF_DEV_APP_PORT=8001 make setup"
     fi
 done
 
@@ -84,7 +84,7 @@ printf 'ID: ADMIN-001\nPassword: %s\n' "${LOGIN_PASS}" > "${LOGIN_FILE}"
 cat <<EOF
 
 SELESAI.
-  Jalankan aplikasi : scripts/dev-start.sh
+  Jalankan aplikasi : make dev
   Buka di browser   : http://localhost:${APP_PORT}  (tab "Portal Staff")
   ID dan password   : cat ${LOGIN_FILE}
 EOF

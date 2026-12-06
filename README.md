@@ -25,12 +25,14 @@ Aplikasi web untuk menerbitkan dan memverifikasi keaslian dokumen digital (serti
 
 ## Menjalankan lokal
 
-Dua perintah (butuh Docker dan PHP). Rincian dan pemecahan masalah ada di [docs/SETUP-LOKAL.md](docs/SETUP-LOKAL.md).
+Dua perintah (butuh Docker, PHP, dan `make`). Rincian dan pemecahan masalah ada di [docs/SETUP-LOKAL.md](docs/SETUP-LOKAL.md).
 
 ```bash
-scripts/dev-setup.sh   # sekali: PostgreSQL di Docker, .env, tabel, migrasi, akun login
-scripts/dev-start.sh   # setiap kali: nyalakan database dan server di http://localhost:8000
+make setup   # sekali: PostgreSQL di Docker, .env, tabel, migrasi, akun login
+make dev     # setiap kali: nyalakan database dan server di http://localhost:8000
 ```
+
+Ketik `make` untuk daftar perintah lain (`make test`, `make stop`, `make db`).
 
 Panduan produksi lengkap tersedia di [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
