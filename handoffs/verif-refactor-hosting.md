@@ -32,11 +32,7 @@ Commit `d16fee5` = titik balik sebelum refactor. Tujuh commit refactor menyusul.
 `php -l` 66/66 bersih; 10 halaman render dengan judul asli; check_deploy 25 lolos.
 
 ## Lingkungan dev (temuan baru, sudah diverifikasi)
-- `/Users/mac/Herd` di-**park** Herd, jadi setiap subfoldernya jadi `*.test`.
-  Project ini sudah terjangkau di **`http://verif.almutqon.test`** tanpa setup tambahan.
-- `almutqon.test` menunjuk project LAIN (`/Users/mac/Herd/almutqon`) dan balas 500 karena DB-nya tidak konek. Bukan project ini.
-- Symlink leftover `amoned.verif.almutqon` sudah dihapus (project-nya memang sudah dihapus user). Sisa 3 symlink rusak lain (`belajar-react-backend`, `react`, `verif-almt`) belum disentuh.
-- **`.htaccess` tidak berlaku di nginx.** Proteksi `app/ storage/ docs/ handoffs/` hanya jalan di Apache. Di Herd, `try_files` jatuh ke `index.php` sehingga `.env`/`schema.sql`/log **tidak bocor** — tapi itu sifat kebetulan, bukan proteksi. Untuk hosting sungguhan tetap pakai Opsi A (docroot = `public/`).
+- **`.htaccess` tidak berlaku di nginx.** Proteksi `app/ storage/ docs/ handoffs/` hanya jalan di Apache. Untuk hosting sungguhan pakai Opsi A (docroot = `public/`); di nginx arahkan `root` ke `public/` sehingga folder lain tidak terjangkau.
 
 ## Yang belum / perlu dilakukan manusia
 1. **Belum diuji di Apache sungguhan.** `.htaccess` hanya bisa dibuktikan di server ber-Apache; `php -S` mengabaikannya. Verifikasi lewat `diagnosa.php` setelah upload.
