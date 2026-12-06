@@ -35,3 +35,17 @@ function waktu_relatif(string $datetime): string
     }
     return date('d M Y', $ts);
 }
+
+/**
+ * Samarkan nama untuk tampilan publik: huruf pertama tiap kata tetap, sisanya
+ * diganti "*". Contoh: "Budi Santoso" menjadi "B*** S******".
+ */
+function mask_nama(string $nama): string
+{
+    $kata = preg_split('/\s+/u', trim($nama), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+    return implode(' ', array_map(
+        static fn (string $k): string => mb_substr($k, 0, 1) . str_repeat('*', max(0, mb_strlen($k) - 1)),
+        $kata
+    ));
+}
