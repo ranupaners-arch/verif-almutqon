@@ -21,6 +21,8 @@ $back_url = $is_staff_logged_in ? 'dashboard.php' : 'index.php';
 // hanya ±16 juta kemungkinan dan bisa ditebak: nama penerima disamarkan dan PDF tidak ditautkan.
 $akses_penuh = $token !== '' || $is_staff_logged_in;
 $pageTitleFull = 'AL MUTQON - Validasi Dokumen Digital';
+// Hanya portal depan yang publik untuk SEO; halaman hasil cek dokumen noindex.
+$seoPublic = $token === '' && $code === '';
 $extraCss = ['assets/portal.css'];
 $extraJs = ['assets/vendor/html5-qrcode.min.js', 'assets/vendor/sweetalert2.min.js'];
 ?>
