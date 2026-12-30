@@ -18,6 +18,18 @@
     
     @if(session('success'))<p role="status">{{ session('success') }}</p>@endif
     @if($errors->any())<p role="alert">{{ $errors->first() }}</p>@endif
+    <section aria-labelledby="create-document-title">
+        <h2 id="create-document-title">Buat dokumen baru</h2>
+        <form method="post" action="{{ route('staff.documents.manage') }}">
+            @csrf<input type="hidden" name="action" value="create_document">
+            <p><label for="no_surat">Nomor surat</label><br><input id="no_surat" name="no_surat" value="{{ old('no_surat') }}" maxlength="255" required></p>
+            <p><label for="perihal">Perihal</label><br><input id="perihal" name="perihal" value="{{ old('perihal') }}" maxlength="255" required></p>
+            <p><label for="penerima">Penerima</label><br><input id="penerima" name="penerima" value="{{ old('penerima') }}" maxlength="255" required></p>
+            <p><label for="tanggal_dokumen">Tanggal dokumen</label><br><input id="tanggal_dokumen" type="date" name="tanggal_dokumen" value="{{ old('tanggal_dokumen') }}" required></p>
+            <p><label for="jabatan_ttd">Jabatan penandatangan</label><br><input id="jabatan_ttd" name="jabatan_ttd" value="{{ old('jabatan_ttd',$staff->jabatan) }}" maxlength="255" required></p>
+            <button type="submit">Buat kode verifikasi</button>
+        </form>
+    </section>
     <section aria-labelledby="documents-title">
         <h2 id="documents-title">Riwayat dokumen</h2>
         <form method="get" action="{{ route('staff.dashboard') }}">
