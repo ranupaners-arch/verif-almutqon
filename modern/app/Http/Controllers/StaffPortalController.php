@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Mail;
 
 final class StaffPortalController
@@ -179,8 +180,8 @@ final class StaffPortalController
             }
             if($action==='save_email'){
                 $data=$request->validate(['email_baru'=>['required','email','max:255'],'password_lama'=>['required','string','max:1024']]);
-                abort_unless(password_verify($data['password_lama'],(string)$staff->password),403,'Password saat ini salah.');
-                abort_if(DB::table('staff')->whereRaw('lower(email)=lower(?)',[$data['email_baru']])->where('id','<>',$staff->id)->exists(),422,'Email sudah digunakan staff lain.');
+                if(!password_verify($data['password_lama'],(string)$staff->password))throw ValidationException::withMessages(['password_lama'=>'Password saat ini salah. Silakan coba lagi.']);
+                if(DB::table('staff')->whereRaw('lower(email)=lower(?)',[$data['email_baru']])->where('id','<>',$staff->id)->exists())throw ValidationException::withMessages(['email_baru'=>'Email sudah digunakan staff lain.']);
                 DB::transaction(function()use($data,$staff,$request):void{
                     DB::table('staff')->where('id',$staff->id)->update(['email'=>trim($data['email_baru'])]);
                     DB::table('activity_log')->insert(['staff_id'=>$staff->id,'action'=>'change_email','description'=>'Mengubah email sendiri','ip_address'=>$request->ip()??'unknown']);
@@ -233,7 +234,7 @@ final class StaffPortalController
         if(!$staff)return $this->logout($request);
         if($request->isMethod('post')){
             $data=$request->validate(['password_lama'=>['required','string','max:1024'],'password_baru'=>['required','string','min:8','max:255','regex:/[A-Za-z]/','regex:/[0-9]/'],'password_konfirmasi'=>['required','same:password_baru']]);
-            abort_unless(password_verify($data['password_lama'],(string)$staff->password),422,'Password lama salah! Silakan coba lagi.');
+            if(!password_verify($data['password_lama'],(string)$staff->password))throw ValidationException::withMessages(['password_lama'=>'Password lama salah! Silakan coba lagi.']);
             DB::transaction(function()use($data,$staff,$request):void{
                 DB::table('staff')->where('id',$staff->id)->update(['password'=>password_hash($data['password_baru'],PASSWORD_DEFAULT)]);
                 DB::table('activity_log')->insert(['staff_id'=>$staff->id,'action'=>'change_password','description'=>'Mengubah password sendiri','ip_address'=>$request->ip()??'unknown']);
@@ -280,9 +281,9 @@ final class StaffPortalController
             $data=$request->validate(['token'=>['required','regex:/^[a-fA-F0-9]{64}$/'],'password'=>['required','string','min:8','max:255','regex:/[A-Za-z]/','regex:/[0-9]/'],'konfirmasi_password'=>['required','same:password']]);
             DB::transaction(function()use($data,$request):void{
                 $reset=DB::table('password_resets')->where('token',hash('sha256',$data['token']))->where('used',0)->where('expires_at','>',now())->lockForUpdate()->first();
-                abort_unless($reset,422,'Token tidak valid, sudah dipakai, atau kedaluwarsa. Minta link baru.');
+                if(!$reset)throw ValidationException::withMessages(['token'=>'Token tidak valid, sudah dipakai, atau kedaluwarsa. Minta link baru.']);
                 $staff=DB::table('staff')->where('email',$reset->email)->where('is_active',1)->lockForUpdate()->first(['id']);
-                abort_unless($staff,422,'Token tidak valid, sudah dipakai, atau kedaluwarsa. Minta link baru.');
+                if(!$staff)throw ValidationException::withMessages(['token'=>'Token tidak valid, sudah dipakai, atau kedaluwarsa. Minta link baru.']);
                 DB::table('staff')->where('id',$staff->id)->update(['password'=>password_hash($data['password'],PASSWORD_DEFAULT)]);
                 DB::table('password_resets')->where('id',$reset->id)->update(['used'=>1]);
                 DB::table('activity_log')->insert(['staff_id'=>$staff->id,'action'=>'reset_password','description'=>'Mereset password melalui tautan email','ip_address'=>$request->ip()??'unknown']);
