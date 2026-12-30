@@ -18,4 +18,6 @@ Route::middleware('web')->group(function (): void {
     Route::get('/data_invoice.php', [StaffPortalController::class, 'invoices'])->name('staff.invoices');
     Route::post('/data_invoice.php', [StaffPortalController::class, 'deleteInvoice'])->name('staff.invoices.delete');
     Route::get('/audit_log.php', [StaffPortalController::class, 'audit'])->name('staff.audit');
+    Route::get('/manage_staff.php', [StaffPortalController::class, 'staffManagement'])->name('staff.manage');
+    Route::post('/manage_staff.php', [StaffPortalController::class, 'staffManagement'])->name('staff.manage.action');
 });
