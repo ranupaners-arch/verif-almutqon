@@ -16,6 +16,7 @@
         <p><label>Kata sandi<br><input type="password" name="password" autocomplete="current-password" required></label></p>
         <button type="submit">Masuk</button>
     </form>
+    <p><a href="{{ route('staff.recovery') }}">Lupa password?</a></p>
 </main>
 </body>
 </html>
