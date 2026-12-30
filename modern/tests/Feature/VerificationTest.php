@@ -65,6 +65,7 @@ final class VerificationTest extends TestCase
             $this->post('/staff.php',['nip'=>'PILOT-teacher','password'=>'synthetic-password'])->assertRedirect(route('staff.dashboard'));
             $this->get('/dashboard.php')->assertOk()->assertSee('Riwayat dokumen')->assertSee('Buat dokumen baru')->assertSee('Unggah PDF');
             $this->get('/data_invoice.php')->assertOk()->assertSee('Data invoice')->assertSee('Synthetic invoice');
+            $this->get('/audit_log.php')->assertForbidden();
             $this->post('/data_invoice.php',['doc_id'=>$invoice])->assertForbidden();
             $number='PILOT-CREATED-'.bin2hex(random_bytes(3));
             $this->post('/dashboard.php',['action'=>'create_document','no_surat'=>$number,'perihal'=>'Synthetic operator test',
@@ -80,6 +81,7 @@ final class VerificationTest extends TestCase
             $this->post('/dashboard.php',['action'=>'revoke_document','doc_id'=>$mine])->assertForbidden();
             $this->post('/staff.php',['action'=>'logout'])->assertSessionMissing('staff_id');
             $this->post('/staff.php',['nip'=>'PILOT-admin','password'=>'synthetic-password'])->assertRedirect(route('staff.dashboard'));
+            $this->get('/audit_log.php')->assertOk()->assertSee('Jejak audit')->assertSee('create_doc');
             $this->post('/dashboard.php',['action'=>'revoke_document','doc_id'=>$mine])->assertSessionHas('success');
             $this->assertSame('revoked',DB::table('dokumen')->where('id',$mine)->value('status'));
             $this->post('/dashboard.php',['action'=>'delete_document','doc_id'=>$theirs])->assertSessionHas('success');
