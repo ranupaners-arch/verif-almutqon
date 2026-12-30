@@ -274,7 +274,7 @@ final class StaffPortalController
     public function resetPassword(Request $request): Response|RedirectResponse
     {
         if(!config('staff.recovery_enabled'))return response()->view('staff.reset-password',['disabled'=>true,'valid'=>false,'token'=>'']);
-        $token=(string)$request->input('token',$request->query('token',''));$row=false;$valid=false;
+        $disabled=false;$token=(string)$request->input('token',$request->query('token',''));$row=false;$valid=false;
         if(ctype_xdigit($token)&&strlen($token)===64)$row=DB::table('password_resets')->where('token',hash('sha256',$token))->where('used',0)->where('expires_at','>',now())->first();
         $valid=(bool)$row;
         if($request->isMethod('post')){
