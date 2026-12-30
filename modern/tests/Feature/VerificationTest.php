@@ -119,8 +119,8 @@ final class VerificationTest extends TestCase
             $this->get('/profil.php')->assertOk()->assertSee('Profil staf')->assertSee('profile@example.test');
             $this->post('/profil.php',['action'=>'save_name','nama_lengkap'=>'Updated Pilot'])->assertSessionHas('success');
             $this->assertSame('Updated Pilot',DB::table('staff')->where('id',$id)->value('nama_lengkap'));
-            $this->post('/profil.php',['action'=>'save_email','email_baru'=>'other@example.test','password_lama'=>'bad-password'])->assertForbidden();
-            $this->post('/profil.php',['action'=>'save_email','email_baru'=>'other@example.test','password_lama'=>'synthetic-password'])->assertUnprocessable();
+            $this->post('/profil.php',['action'=>'save_email','email_baru'=>'other@example.test','password_lama'=>'bad-password'])->assertSessionHasErrors('password_lama');
+            $this->post('/profil.php',['action'=>'save_email','email_baru'=>'other@example.test','password_lama'=>'synthetic-password'])->assertSessionHasErrors('email_baru');
             $this->post('/profil.php',['action'=>'save_email','email_baru'=>'new-profile@example.test','password_lama'=>'synthetic-password'])->assertSessionHas('success');
             $this->assertSame('new-profile@example.test',DB::table('staff')->where('id',$id)->value('email'));
             $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+nm4sAAAAASUVORK5CYII=');
@@ -131,7 +131,7 @@ final class VerificationTest extends TestCase
             $this->get('/'.$avatar)->assertOk()->assertHeader('Content-Type','image/png');
             $this->post('/api/avatar.php',['avatar'=>UploadedFile::fake()->create('bad.txt',1,'text/plain')])->assertSessionHasErrors('avatar');
             $this->get('/change_password.php')->assertOk()->assertSee('Password lama');
-            $this->post('/change_password.php',['password_lama'=>'wrong','password_baru'=>'replacement123','password_konfirmasi'=>'replacement123'])->assertForbidden();
+            $this->post('/change_password.php',['password_lama'=>'wrong','password_baru'=>'replacement123','password_konfirmasi'=>'replacement123'])->assertSessionHasErrors('password_lama');
             $this->post('/change_password.php',['password_lama'=>'synthetic-password','password_baru'=>'replacement123','password_konfirmasi'=>'replacement123'])->assertSessionHas('success');
             $this->assertTrue(password_verify('replacement123',(string)DB::table('staff')->where('id',$id)->value('password')));
             $this->get('/lupa_password.php')->assertOk()->assertSee('belum tersedia');
@@ -146,7 +146,7 @@ final class VerificationTest extends TestCase
             $this->post('/reset_password.php',['token'=>$token,'password'=>'resetpass123','konfirmasi_password'=>'resetpass123'])->assertRedirect(route('staff.login'));
             $this->assertTrue(password_verify('resetpass123',(string)DB::table('staff')->where('id',$id)->value('password')));
             $this->assertSame(1,(int)DB::table('password_resets')->where('id',$resetId)->value('used'));
-            $this->post('/reset_password.php',['token'=>$token,'password'=>'replaypass123','konfirmasi_password'=>'replaypass123'])->assertUnprocessable();
+            $this->post('/reset_password.php',['token'=>$token,'password'=>'replaypass123','konfirmasi_password'=>'replaypass123'])->assertSessionHasErrors('token');
             $this->assertTrue(DB::table('activity_log')->where('staff_id',$id)->whereIn('action',['change_name','change_email','change_avatar','change_password','reset_password'])->exists());
         }finally{
             foreach(glob($dir.'/*')?:[] as $file)unlink($file);
