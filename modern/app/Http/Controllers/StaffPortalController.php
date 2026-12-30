@@ -75,6 +75,26 @@ final class StaffPortalController
 
 
 
+
+    public function audit(Request $request): Response|RedirectResponse
+    {
+        $staff=DB::table('staff')->where('id',$request->session()->get('staff_id'))
+            ->where('is_active',1)->first(['id','nama_lengkap','role']);
+        if(!$staff)return $this->logout($request);
+        abort_unless(in_array($staff->role,['admin','direktur'],true),403);
+        $q=trim((string)$request->query('q',''));$action=trim((string)$request->query('action',''));
+        $logs=DB::table('activity_log as l')->leftJoin('staff as s','s.id','=','l.staff_id')
+            ->leftJoin('system_actors as sa','sa.id','=','l.system_actor_id')
+            ->when($q!=='',fn($query)=>$query->where(fn($query)=>$query->where('l.description','ilike','%'.$q.'%')
+                ->orWhere('s.nama_lengkap','ilike','%'.$q.'%')->orWhere('sa.display_name','ilike','%'.$q.'%')))
+            ->when($action!=='',fn($query)=>$query->where('l.action',$action))
+            ->orderByDesc('l.created_at')->select('l.action','l.description','l.ip_address','l.created_at',
+                DB::raw("COALESCE(s.nama_lengkap, sa.display_name, 'Sistem') AS actor_name"))->paginate(30)->withQueryString();
+        $actions=DB::table('activity_log')->distinct()->orderBy('action')->pluck('action');
+        return response()->view('staff.audit',compact('staff','logs','actions','q','action'))
+            ->header('Cache-Control','private, no-store');
+    }
+
     public function invoices(Request $request): Response|RedirectResponse
     {
         $staff=DB::table('staff')->where('id',$request->session()->get('staff_id'))
