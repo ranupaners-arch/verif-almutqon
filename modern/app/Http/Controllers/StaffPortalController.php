@@ -10,6 +10,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 
 final class StaffPortalController
 {
@@ -158,6 +160,125 @@ final class StaffPortalController
     {
         if(!preg_match('/[A-Za-z]/',$password)||!preg_match('/[0-9]/',$password))
             throw \Illuminate\Validation\ValidationException::withMessages(['password'=>'Password minimal 8 karakter dan harus mengandung huruf serta angka.']);
+    }
+
+
+    public function profile(Request $request): Response|RedirectResponse
+    {
+        $staff=DB::table('staff')->where('id',$request->session()->get('staff_id'))->where('is_active',1)->first();
+        if(!$staff)return $this->logout($request);
+        $lastPassword=DB::table('activity_log')->where('staff_id',$staff->id)->where('action','change_password')->orderByDesc('id')->value('created_at');
+        if($request->isMethod('post')){
+            $action=$request->input('action');
+            if($action==='save_name'){
+                $data=$request->validate(['nama_lengkap'=>['required','string','max:255']]);
+                DB::transaction(function()use($data,$staff,$request):void{
+                    DB::table('staff')->where('id',$staff->id)->update(['nama_lengkap'=>trim($data['nama_lengkap'])]);
+                    DB::table('activity_log')->insert(['staff_id'=>$staff->id,'action'=>'change_name','description'=>'Mengubah nama sendiri','ip_address'=>$request->ip()??'unknown']);
+                });
+                return back()->with('success','Nama profil berhasil diperbarui.');
+            }
+            if($action==='save_email'){
+                $data=$request->validate(['email_baru'=>['required','email','max:255'],'password_lama'=>['required','string','max:1024']]);
+                abort_unless(password_verify($data['password_lama'],(string)$staff->password),403,'Password saat ini salah.');
+                abort_if(DB::table('staff')->whereRaw('lower(email)=lower(?)',[$data['email_baru']])->where('id','<>',$staff->id)->exists(),422,'Email sudah digunakan staff lain.');
+                DB::transaction(function()use($data,$staff,$request):void{
+                    DB::table('staff')->where('id',$staff->id)->update(['email'=>trim($data['email_baru'])]);
+                    DB::table('activity_log')->insert(['staff_id'=>$staff->id,'action'=>'change_email','description'=>'Mengubah email sendiri','ip_address'=>$request->ip()??'unknown']);
+                });
+                return back()->with('success','Email berhasil diperbarui.');
+            }
+            abort(400);
+        }
+        return response()->view('staff.profile',compact('staff','lastPassword'))->header('Cache-Control','private, no-store');
+    }
+
+    public function avatar(Request $request): RedirectResponse
+    {
+        $staff=DB::table('staff')->where('id',$request->session()->get('staff_id'))->where('is_active',1)->first(['id','avatar']);
+        if(!$staff)return $this->logout($request);
+        $request->validate(['avatar'=>['required','file','max:1024','mimes:jpg,jpeg,png,webp']]);
+        $file=$request->file('avatar');$extension=strtolower($file->getClientOriginalExtension());
+        abort_unless(in_array($extension,['jpg','jpeg','png','webp'],true),422);
+        $directory=(string)config('verification.avatar_dir');
+        if(!is_dir($directory)&&!mkdir($directory,0755,true)&&!is_dir($directory))abort(503,'Penyimpanan avatar tidak tersedia.');
+        $filename='av_'.$staff->id.'_'.bin2hex(random_bytes(6)).'.'.$extension;
+        $file->move($directory,$filename);
+        $stored='assets/avatars/'.$filename;
+        try{
+            DB::transaction(function()use($staff,$stored,$request):void{
+                DB::table('staff')->where('id',$staff->id)->update(['avatar'=>$stored]);
+                DB::table('activity_log')->insert(['staff_id'=>$staff->id,'action'=>'change_avatar','description'=>'Mengganti avatar sendiri','ip_address'=>$request->ip()??'unknown']);
+            });
+        }catch(\Throwable $e){@unlink($directory.'/'.$filename);throw $e;}
+        $old=(string)($staff->avatar??'');
+        if(preg_match('/^assets\/avatars\/(av_'.(int)$staff->id.'_([a-f0-9]{12})\.(?:jpg|jpeg|png|webp))$/',$old,$match))@unlink($directory.'/'.$match[1]);
+        return back()->with('success','Avatar berhasil diganti.');
+    }
+
+    public function changePassword(Request $request): Response|RedirectResponse
+    {
+        $staff=DB::table('staff')->where('id',$request->session()->get('staff_id'))->where('is_active',1)->first();
+        if(!$staff)return $this->logout($request);
+        if($request->isMethod('post')){
+            $data=$request->validate(['password_lama'=>['required','string','max:1024'],'password_baru'=>['required','string','min:8','max:255','regex:/[A-Za-z]/','regex:/[0-9]/'],'password_konfirmasi'=>['required','same:password_baru']]);
+            abort_unless(password_verify($data['password_lama'],(string)$staff->password),422,'Password lama salah! Silakan coba lagi.');
+            DB::transaction(function()use($data,$staff,$request):void{
+                DB::table('staff')->where('id',$staff->id)->update(['password'=>password_hash($data['password_baru'],PASSWORD_DEFAULT)]);
+                DB::table('activity_log')->insert(['staff_id'=>$staff->id,'action'=>'change_password','description'=>'Mengubah password sendiri','ip_address'=>$request->ip()??'unknown']);
+            });
+            return back()->with('success','Password berhasil diubah! Silakan gunakan password baru saat login berikutnya.');
+        }
+        $lastPassword=DB::table('activity_log')->where('staff_id',$staff->id)->where('action','change_password')->orderByDesc('id')->value('created_at');
+        return response()->view('staff.change-password',compact('staff','lastPassword'))->header('Cache-Control','private, no-store');
+    }
+
+    public function forgotPassword(Request $request, RateGate $gate): Response|RedirectResponse
+    {
+        if(!config('staff.recovery_enabled'))return response()->view('staff.forgot-password',['disabled'=>true,'sent'=>false]);
+        $sent=false;$error=null;
+        if($request->isMethod('post')){
+            $data=$request->validate(['email'=>['required','email','max:255']]);
+            $attempt=$gate->reserve('password_reset_request',$request->ip()??'unknown',config('staff.max_reset_attempts'),config('staff.reset_window_seconds'));
+            if($attempt===null)$error='Terlalu banyak permintaan reset. Silakan coba lagi nanti.';
+            else{
+                $email=trim($data['email']);
+                $row=DB::table('staff')->whereRaw('lower(email)=lower(?)',[$email])->where('is_active',1)->first(['id','email']);
+                if($row){
+                    $token=bin2hex(random_bytes(32));$hash=hash('sha256',$token);
+                    DB::transaction(function()use($row,$hash):void{
+                        DB::table('password_resets')->where('email',$row->email)->delete();
+                        DB::table('password_resets')->insert(['email'=>$row->email,'token'=>$hash,'expires_at'=>now()->addMinutes(30),'used'=>0]);
+                    });
+                    $url=url('/reset_password.php').'?token='.rawurlencode($token);
+                    Mail::raw("Anda meminta reset password akun staff AL MUTQON.\\n\\nBuka link berikut untuk membuat password baru:\\n{$url}\\n\\nLink berlaku 30 menit. Abaikan email ini jika bukan Anda yang meminta.",function($message)use($row):void{$message->to($row->email)->subject('Reset Password Staff AL MUTQON');});
+                }
+                $sent=true;
+            }
+        }
+        return response()->view('staff.forgot-password',compact('disabled','sent','error'));
+    }
+
+    public function resetPassword(Request $request): Response|RedirectResponse
+    {
+        if(!config('staff.recovery_enabled'))return response()->view('staff.reset-password',['disabled'=>true,'valid'=>false,'token'=>'']);
+        $token=(string)$request->input('token',$request->query('token',''));$row=false;$valid=false;
+        if(ctype_xdigit($token)&&strlen($token)===64)$row=DB::table('password_resets')->where('token',hash('sha256',$token))->where('used',0)->where('expires_at','>',now())->first();
+        $valid=(bool)$row;
+        if($request->isMethod('post')){
+            $data=$request->validate(['token'=>['required','regex:/^[a-fA-F0-9]{64}$/'],'password'=>['required','string','min:8','max:255','regex:/[A-Za-z]/','regex:/[0-9]/'],'konfirmasi_password'=>['required','same:password']]);
+            DB::transaction(function()use($data,$request):void{
+                $reset=DB::table('password_resets')->where('token',hash('sha256',$data['token']))->where('used',0)->where('expires_at','>',now())->lockForUpdate()->first();
+                abort_unless($reset,422,'Token tidak valid, sudah dipakai, atau kedaluwarsa. Minta link baru.');
+                $staff=DB::table('staff')->where('email',$reset->email)->where('is_active',1)->lockForUpdate()->first(['id']);
+                abort_unless($staff,422,'Token tidak valid, sudah dipakai, atau kedaluwarsa. Minta link baru.');
+                DB::table('staff')->where('id',$staff->id)->update(['password'=>password_hash($data['password'],PASSWORD_DEFAULT)]);
+                DB::table('password_resets')->where('id',$reset->id)->update(['used'=>1]);
+                DB::table('activity_log')->insert(['staff_id'=>$staff->id,'action'=>'reset_password','description'=>'Mereset password melalui tautan email','ip_address'=>$request->ip()??'unknown']);
+            });
+            return redirect()->route('staff.login')->with('success','Password berhasil direset. Silakan masuk dengan password baru.');
+        }
+        return response()->view('staff.reset-password',compact('valid','token'))->header('Referrer-Policy','no-referrer')->header('Cache-Control','no-store');
     }
 
     public function audit(Request $request): Response|RedirectResponse
