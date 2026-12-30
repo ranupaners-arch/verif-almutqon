@@ -9,5 +9,6 @@ return [
     'actor_key'=>env('VERIF_API_SYSTEM_ACTOR_KEY',''),
     'secret'=>env('APP_SECRET_KEY',''),
     'upload_dir'=>env('APP_UPLOAD_DIR',rtrim(env('APP_STORAGE_PATH',dirname(base_path()).'/storage'),'/').'/uploads'),
+    'avatar_dir'=>env('APP_AVATAR_DIR',rtrim(env('APP_PUBLIC_PATH',dirname(base_path()).'/public'),'/').'/assets/avatars'),
     'legacy_public_dir'=>env('APP_PUBLIC_PATH',dirname(base_path()).'/public'),
 ];
