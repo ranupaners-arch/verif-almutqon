@@ -43,6 +43,7 @@ final class VerificationTest extends TestCase
     public function test_staff_document_ui_enforces_upload_ownership_and_admin_actions(): void
     {
         $dir=sys_get_temp_dir().'/verif-staff-'.bin2hex(random_bytes(8));mkdir($dir,0700,true);
+        config(['staff.max_attempts'=>20]);$this->withServerVariables(['REMOTE_ADDR'=>'198.51.100.20']);
         config(['verification.upload_dir'=>$dir,'verification.max_upload_bytes'=>10485760]);
         $makeStaff=fn(string $role,string $suffix)=>(int)DB::table('staff')->insertGetId([
             'nip'=>'PILOT-'.$suffix,'nama_lengkap'=>'Pilot '.$suffix,'jabatan'=>'Pengajar',
