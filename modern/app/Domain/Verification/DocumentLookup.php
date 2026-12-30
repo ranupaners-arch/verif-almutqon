@@ -9,16 +9,9 @@ final class DocumentLookup
     public function lookup(string $token,string $code,string $ip): array
     {
         $token=strtolower(trim($token)); $code=strtoupper(trim($code));
-        $result=['status'=>200,'valid'=>false,'message'=>'','document'=>null];
+        $result=['status'=>200,'valid'=>false,'message'=>'','document'=>null,'download'=>null];
         if ($token==='' && $code==='') return $result;
-        $allowed=DB::transaction(function() use ($ip): bool {
-            DB::select('SELECT pg_advisory_xact_lock(hashtext(?))',['public_verify:'.$ip]);
-            $count=DB::table('rate_limits')->where('action','public_verify')->where('identifier',$ip)
-                ->whereRaw('created_at > NOW() - make_interval(secs => ?)',[config('verification.window_seconds')])->count();
-            if ($count>=config('verification.max_attempts')) return false;
-            DB::table('rate_limits')->insert(['action'=>'public_verify','identifier'=>$ip]);
-            return true;
-        });
+        $allowed=app(RateGate::class)->allow('public_verify',$ip,config('verification.max_attempts'),config('verification.window_seconds'));
         if (!$allowed) return array_replace($result,['status'=>429,'message'=>'Terlalu banyak percobaan verifikasi.']);
         if ($token!=='') {
             if(strlen($token)!==64 || !ctype_xdigit($token)) return array_replace($result,['message'=>'Format token tidak valid.']);
@@ -28,11 +21,16 @@ final class DocumentLookup
             $column='verification_code';$value=$code;
         }
         $row=DB::table('dokumen')->where($column,$value)->first([
-            'no_surat','perihal','penerima','tanggal_dokumen','penandatangan','jabatan','status','verification_code',
+            'id','pdf_path','no_surat','perihal','penerima','tanggal_dokumen','penandatangan','jabatan','status','verification_code',
         ]);
         if(!$row) return array_replace($result,['message'=>'Dokumen tidak ditemukan.']);
         if($row->status!=='active') return array_replace($result,['message'=>'Dokumen ini telah dicabut dan tidak lagi valid.']);
         $row->penerima=$token!=='' ? $row->penerima : 'Disamarkan';
-        return array_replace($result,['valid'=>true,'document'=>$row]);
+        $download=null;$secret=(string)config('verification.secret');
+        if($token!==''&&!empty($row->pdf_path)&&strlen($secret)>=32){
+            $download=route('download',['id'=>$row->id,'t'=>hash_hmac('sha256','download:'.$row->id,$secret)],false);
+        }
+        unset($row->id,$row->pdf_path);
+        return array_replace($result,['valid'=>true,'document'=>$row,'download'=>$download]);
     }
 }

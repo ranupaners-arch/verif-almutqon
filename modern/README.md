@@ -20,3 +20,7 @@ revoke, restore and staff sync). Keep old URLs, code alias, tokens, staff
 IDs, database and APP_SECRET_KEY across cutover. Add cross-repo E2E tests,
 rate-limit cleanup, concurrency compatibility and rollback. Commit lockfile
 before release. Do not deploy or merge until these gates pass.
+
+## Document API and downloads
+
+Laravel pilot implements POST /api/v1/dokumen.php with existing Bearer token, system actor, rate limits, document types, idempotent create, replace_pdf, revoke, restore and audit. HMAC download uses the same APP_SECRET_KEY and path. Token-only access gets a signed link; code-only lookup never does. API and PDF tests run on disposable DB/storage. Staff API, staff dashboard, camera UI and cross-repository end-to-end parity are still pending. For local pilot set the same variables as legacy (using test-only secrets); don't copy production keys into Git. Existing legacy endpoint remains authoritative until parity and deployment review.
