@@ -76,6 +76,89 @@ final class StaffPortalController
 
 
 
+
+    public function staffManagement(Request $request): Response|RedirectResponse
+    {
+        $actor=DB::table('staff')->where('id',$request->session()->get('staff_id'))
+            ->where('is_active',1)->first(['id','role','nama_lengkap']);
+        if(!$actor)return $this->logout($request);
+        abort_unless(in_array($actor->role,['admin','direktur'],true),403);
+        if($request->isMethod('post'))return $this->staffManagementAction($request,$actor);
+        $staffList=DB::table('staff')->orderByDesc('is_active')
+            ->orderByRaw("CASE role WHEN 'staff' THEN 3 WHEN 'admin' THEN 2 ELSE 1 END DESC")
+            ->orderBy('nama_lengkap')->get(['id','nip','nama_lengkap','jabatan','email','role','is_active']);
+        return response()->view('staff.manage',compact('actor','staffList'))
+            ->header('Cache-Control','private, no-store');
+    }
+
+    private function staffManagementAction(Request $request,object $actor): RedirectResponse
+    {
+        $action=$request->input('action');
+        if(!is_string($action)||!in_array($action,['add','edit','toggle_status','reset_password'],true))abort(400);
+        $director=$actor->role==='direktur';$id=(int)$request->input('staff_id',0);
+        if($action==='add'){
+            $data=$request->validate(['nip'=>['required','string','max:100'],'nama_lengkap'=>['required','string','max:255'],
+                'jabatan'=>['required','string','max:255'],'email'=>['required','email','max:255'],
+                'role'=>['required',Rule::in(['staff','admin','direktur'])],'password'=>['required','string','min:8','max:255']]);
+            $this->validateStaffPassword($data['password']);
+            abort_unless($director||$data['role']!=='direktur',403);
+            abort_if(str_starts_with(strtoupper(trim($data['nip'])),'SYSTEM-'),403);
+            DB::transaction(function()use($data,$actor,$request):void{
+                DB::table('staff')->insert(['nip'=>trim($data['nip']),'nama_lengkap'=>trim($data['nama_lengkap']),
+                    'jabatan'=>trim($data['jabatan']),'email'=>trim($data['email']),'role'=>$data['role'],
+                    'password'=>password_hash($data['password'],PASSWORD_DEFAULT),'is_active'=>1]);
+                DB::table('activity_log')->insert(['staff_id'=>$actor->id,'action'=>'staff_add',
+                    'description'=>'Menambahkan staff baru: '.trim($data['nama_lengkap']).' ('.trim($data['nip']).')',
+                    'ip_address'=>$request->ip()??'unknown']);
+            });
+            return back()->with('success','Staff baru berhasil ditambahkan.');
+        }
+        $staff=DB::table('staff')->where('id',$id)->lockForUpdate()->first();
+        abort_unless($staff,404);
+        abort_if(str_starts_with(strtoupper($staff->nip),'SYSTEM-'),403);
+        if($action==='edit'){
+            $data=$request->validate(['nama_lengkap'=>['required','string','max:255'],'jabatan'=>['required','string','max:255'],
+                'email'=>['required','email','max:255'],'role'=>['nullable',Rule::in(['staff','admin','direktur'])]]);
+            abort_unless($director||$staff->role!=='direktur',403);
+            $role=$director?($data['role']??$staff->role):$staff->role;
+            if($staff->role==='direktur'&&$role!=='direktur'&&DB::table('staff')->where('role','direktur')->where('is_active',1)->where('id','<>',$id)->count()===0)
+                throw \Illuminate\Validation\ValidationException::withMessages(['role'=>'Tidak dapat menurunkan direktur aktif terakhir.']);
+            DB::transaction(function()use($data,$role,$id,$actor,$request):void{
+                DB::table('staff')->where('id',$id)->update(['nama_lengkap'=>trim($data['nama_lengkap']),
+                    'jabatan'=>trim($data['jabatan']),'email'=>trim($data['email']),'role'=>$role]);
+                DB::table('activity_log')->insert(['staff_id'=>$actor->id,'action'=>'staff_edit',
+                    'description'=>'Mengubah data staff ID: '.$id,'ip_address'=>$request->ip()??'unknown']);
+            });
+            return back()->with('success','Data staff berhasil diperbarui.');
+        }
+        abort_unless($director,403);
+        if($action==='toggle_status'){
+            abort_if($id===(int)$actor->id,403);
+            if((int)$staff->is_active===1&&$staff->role==='direktur'&&DB::table('staff')->where('role','direktur')->where('is_active',1)->where('id','<>',$id)->count()===0)
+                throw \Illuminate\Validation\ValidationException::withMessages(['staff_id'=>'Tidak dapat menonaktifkan direktur aktif terakhir.']);
+            DB::transaction(function()use($staff,$id,$actor,$request):void{
+                DB::table('staff')->where('id',$id)->update(['is_active'=>(int)!((int)$staff->is_active)]);
+                DB::table('activity_log')->insert(['staff_id'=>$actor->id,'action'=>'staff_toggle',
+                    'description'=>'Mengubah status aktif staff: '.$staff->nama_lengkap.' (ID: '.$id.')','ip_address'=>$request->ip()??'unknown']);
+            });
+            return back()->with('success','Status akses staff berhasil diubah.');
+        }
+        $data=$request->validate(['new_password'=>['required','string','min:8','max:255']]);
+        $this->validateStaffPassword($data['new_password']);
+        DB::transaction(function()use($data,$staff,$id,$actor,$request):void{
+            DB::table('staff')->where('id',$id)->update(['password'=>password_hash($data['new_password'],PASSWORD_DEFAULT)]);
+            DB::table('activity_log')->insert(['staff_id'=>$actor->id,'action'=>'staff_reset_password',
+                'description'=>'Mereset password staff: '.$staff->nama_lengkap.' (ID: '.$id.')','ip_address'=>$request->ip()??'unknown']);
+        });
+        return back()->with('success','Password berhasil direset.');
+    }
+
+    private function validateStaffPassword(string $password):void
+    {
+        if(!preg_match('/[A-Za-z]/',$password)||!preg_match('/[0-9]/',$password))
+            throw \Illuminate\Validation\ValidationException::withMessages(['password'=>'Password minimal 8 karakter dan harus mengandung huruf serta angka.']);
+    }
+
     public function audit(Request $request): Response|RedirectResponse
     {
         $staff=DB::table('staff')->where('id',$request->session()->get('staff_id'))
