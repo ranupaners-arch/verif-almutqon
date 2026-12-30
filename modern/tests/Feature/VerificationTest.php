@@ -24,7 +24,7 @@ final class VerificationTest extends TestCase
             'perihal'=>'TEST RECEIPT','penerima'=>'PRIVATE RECIPIENT','tanggal_dokumen'=>'2026-01-01',
             'penandatangan'=>'Test','jabatan'=>'Admin','pdf_path'=>'secret-file.pdf',
         ]);
-        $this->get('/index.php?code='.$code)->assertOk()->assertSee('Dokumen Sah')->assertSee('Disamarkan')
+        $this->get('/index.php?code='.$code)->assertOk()->assertSee('Dokumen Sah')->assertSee('P****** R********')
             ->assertDontSee('PRIVATE RECIPIENT')->assertDontSee($token)->assertDontSee('secret-file.pdf');
         $this->get('/index.php?token='.$token)->assertOk()->assertSee('PRIVATE RECIPIENT')->assertDontSee('secret-file.pdf');
         DB::table('dokumen')->where('id',$id)->update(['status'=>'revoked']);

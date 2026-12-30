@@ -6,5 +6,5 @@
 @if($result['valid'])<h2>Dokumen Sah &amp; Terverifikasi</h2><dl>
 @foreach(['no_surat'=>'Nomor dokumen','perihal'=>'Perihal','penerima'=>'Penerima','tanggal_dokumen'=>'Tanggal dokumen','penandatangan'=>'Penandatangan','jabatan'=>'Jabatan','verification_code'=>'Kode verifikasi'] as $key=>$label)
 <dt>{{ $label }}</dt><dd>{{ $result['document']->{$key} }}</dd>
-@endforeach</dl>@if($result['download'])<a href="{{ $result['download'] }}">Unduh PDF</a>@endif @endif
+@endforeach</dl>@if($result['download'])<a href="{{ $result['download'] }}">Unduh PDF</a>@else<p>Untuk PDF, pindai QR pada dokumen asli.</p>@endif @endif
 <p>Versi pengujian. Scan kamera dan pengelolaan staf masih menggunakan sistem lama.</p></main></body></html>

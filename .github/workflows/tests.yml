@@ -37,3 +37,15 @@ jobs:
         env:
           VERIF_MODERN_PILOT: '1'
         run: tests/run.sh
+      - name: Checkout Almutqon client at tested migration revision
+        uses: actions/checkout@v4
+        with:
+          repository: ranupaners-arch/almutqon
+          ref: 51133f69c60a3ada67b8a5b9f05962634b832fea
+          path: client-contract-source
+          persist-credentials: false
+      - name: Run original HTTP contract against Laravel and cross-repo client
+        env:
+          VERIF_TARGET: modern
+          ALMUTQON_CLIENT_PATH: ${{ github.workspace }}/client-contract-source/src/Integration/VerifClient.php
+        run: tests/run.sh

@@ -74,6 +74,20 @@ done
 php "${ROOT}/tests/db_setup.php" init
 php "${ROOT}/app/Database/migrate.php"
 
+if [[ "${VERIF_TARGET:-legacy}" == modern ]]; then
+    php -S "127.0.0.1:${APP_PORT}" -t "${ROOT}/modern/public" "${ROOT}/modern/public/index.php" >"${VERIF_TEST_APP_LOG:-/dev/null}" 2>&1 &
+    PHP_PID=$!
+    for _ in $(seq 1 30); do
+        curl -fsS -o /dev/null "${APP_URL}/up" && break
+        sleep 0.2
+    done
+    php "${ROOT}/tests/contract_test.php"
+    if [[ -n "${ALMUTQON_CLIENT_PATH:-}" ]]; then
+        php "${ROOT}/modern/scripts/cross-repo-contract.php"
+    fi
+    exit 0
+fi
+
 php -d sendmail_path=/bin/true -S "127.0.0.1:${APP_PORT}" -t "${ROOT}/public" >"${VERIF_TEST_APP_LOG:-/dev/null}" 2>&1 &
 PHP_PID=$!
 for _ in $(seq 1 30); do

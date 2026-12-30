@@ -23,7 +23,7 @@ final class DocumentApiController
                 $type=strtolower($this->field($request,'jenis')?:'dokumen');
                 if($number===''||strlen($number)>255)throw new InvalidArgumentException('Nomor surat wajib diisi.');
                 $typeRow=DB::table('document_types')->where('code',$type)->where('is_active',1)->first();
-                if(!$typeRow)throw new InvalidArgumentException('Jenis tidak dikenali.');
+                if(!$typeRow)throw new InvalidArgumentException('Jenis tidak dikenali ('.DB::table('document_types')->where('is_active',1)->orderBy('sort_order')->pluck('code')->implode('|').').');
                 $old=DB::table('dokumen')->where('no_surat',$number)->first();
                 if($old)return $this->success('create',$old,false);
                 $subject=$this->field($request,'perihal');$recipient=$this->field($request,'penerima');

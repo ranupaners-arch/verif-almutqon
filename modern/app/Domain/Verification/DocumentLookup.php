@@ -25,7 +25,10 @@ final class DocumentLookup
         ]);
         if(!$row) return array_replace($result,['message'=>'Dokumen tidak ditemukan.']);
         if($row->status!=='active') return array_replace($result,['message'=>'Dokumen ini telah dicabut dan tidak lagi valid.']);
-        $row->penerima=$token!=='' ? $row->penerima : 'Disamarkan';
+        if($token===''){
+            $words=preg_split('/\s+/u',trim($row->penerima),-1,PREG_SPLIT_NO_EMPTY)?:[];
+            $row->penerima=implode(' ',array_map(static fn(string $word):string=>mb_substr($word,0,1).str_repeat('*',max(0,mb_strlen($word)-1)),$words));
+        }
         $download=null;$secret=(string)config('verification.secret');
         if($token!==''&&!empty($row->pdf_path)&&strlen($secret)>=32){
             $download=route('download',['id'=>$row->id,'t'=>hash_hmac('sha256','download:'.$row->id,$secret)],false);

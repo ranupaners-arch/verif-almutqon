@@ -28,3 +28,7 @@ Laravel pilot implements POST /api/v1/dokumen.php with existing Bearer token, sy
 ## Staff API pilot
 
 The six v1 staff actions now have a Laravel implementation with transaction/audit handling, preserved response shape, link conflict checks and director/system-account protection. Director profile/password/email changes require an exact existing link. Avatar file cleanup is deliberately conservative. Human staff dashboard, reset flow, QR scanner, full cross-repo contract run and production cutover remain pending.
+
+## Original HTTP and cross-repository contract gate
+
+The unchanged legacy contract_test.php also runs against the Laravel server on a fresh disposable DB. The actual Almutqon VerifClient at the pinned migration commit exercises invoice create, idempotence, multipart PDF replacement, revoke and staff upsert. The Laravel public lookup uses legacy-compatible partial recipient masking. The human staff dashboard and camera UI still require migration and tests.
