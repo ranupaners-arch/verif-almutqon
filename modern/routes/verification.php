@@ -15,4 +15,6 @@ Route::middleware('web')->group(function (): void {
     Route::post('/staff.php', [StaffPortalController::class, 'login']);
     Route::get('/dashboard.php', [StaffPortalController::class, 'dashboard'])->name('staff.dashboard');
     Route::post('/dashboard.php', [StaffPortalController::class, 'manageDocuments'])->name('staff.documents.manage');
+    Route::get('/data_invoice.php', [StaffPortalController::class, 'invoices'])->name('staff.invoices');
+    Route::post('/data_invoice.php', [StaffPortalController::class, 'deleteInvoice'])->name('staff.invoices.delete');
 });
