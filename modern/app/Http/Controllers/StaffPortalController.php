@@ -216,6 +216,18 @@ final class StaffPortalController
         return back()->with('success','Avatar berhasil diganti.');
     }
 
+    public function avatarFile(Request $request,string $filename): Response|RedirectResponse
+    {
+        $staff=DB::table('staff')->where('id',$request->session()->get('staff_id'))->where('is_active',1)->first(['id','avatar']);
+        if(!$staff)return $this->logout($request);
+        abort_unless(preg_match('/^av_'.(int)$staff->id.'_[a-f0-9]{12}\\.(?:jpg|jpeg|png|webp)$/',$filename)===1
+            &&$staff->avatar==='assets/avatars/'.$filename,404);
+        $root=realpath((string)config('verification.avatar_dir'));
+        $file=$root===false?false:realpath($root.DIRECTORY_SEPARATOR.$filename);
+        abort_unless($file!==false&&is_file($file)&&str_starts_with($file,$root.DIRECTORY_SEPARATOR),404);
+        return response()->file($file,['Cache-Control'=>'private, max-age=300']);
+    }
+
     public function changePassword(Request $request): Response|RedirectResponse
     {
         $staff=DB::table('staff')->where('id',$request->session()->get('staff_id'))->where('is_active',1)->first();
