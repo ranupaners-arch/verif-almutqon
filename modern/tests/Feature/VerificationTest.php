@@ -57,9 +57,15 @@ final class VerificationTest extends TestCase
         ]);
         $mine=$makeDocument($teacher,'PILOT-OWN-'.bin2hex(random_bytes(3)));
         $theirs=$makeDocument($other,'PILOT-OTHER-'.bin2hex(random_bytes(3)));
+        $invoice=(int)DB::table('dokumen')->insertGetId(['token'=>bin2hex(random_bytes(32)),
+            'verification_code'=>strtoupper(bin2hex(random_bytes(3))),'jenis'=>'invoice','no_surat'=>'INV-PILOT-'.bin2hex(random_bytes(3)),
+            'perihal'=>'Synthetic invoice','penerima'=>'Synthetic User','tanggal_dokumen'=>'2026-12-30',
+            'penandatangan'=>'Finance','jabatan'=>'Admin','staff_id'=>$other]);
         try{
             $this->post('/staff.php',['nip'=>'PILOT-teacher','password'=>'synthetic-password'])->assertRedirect(route('staff.dashboard'));
             $this->get('/dashboard.php')->assertOk()->assertSee('Riwayat dokumen')->assertSee('Buat dokumen baru')->assertSee('Unggah PDF');
+            $this->get('/data_invoice.php')->assertOk()->assertSee('Data invoice')->assertSee('Synthetic invoice');
+            $this->post('/data_invoice.php',['doc_id'=>$invoice])->assertForbidden();
             $number='PILOT-CREATED-'.bin2hex(random_bytes(3));
             $this->post('/dashboard.php',['action'=>'create_document','no_surat'=>$number,'perihal'=>'Synthetic operator test',
                 'penerima'=>'Synthetic Recipient','tanggal_dokumen'=>'2026-12-30','jabatan_ttd'=>'Pengajar'])->assertSessionHas('success');
@@ -78,6 +84,8 @@ final class VerificationTest extends TestCase
             $this->assertSame('revoked',DB::table('dokumen')->where('id',$mine)->value('status'));
             $this->post('/dashboard.php',['action'=>'delete_document','doc_id'=>$theirs])->assertSessionHas('success');
             $this->assertFalse(DB::table('dokumen')->where('id',$theirs)->exists());
+            $this->post('/data_invoice.php',['doc_id'=>$invoice])->assertSessionHas('success');
+            $this->assertFalse(DB::table('dokumen')->where('id',$invoice)->exists());
         }finally{
             foreach(glob($dir.'/*')?:[] as $file)unlink($file);
             if(is_dir($dir))rmdir($dir);
