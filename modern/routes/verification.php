@@ -26,6 +26,7 @@ Route::middleware('web')->group(function (): void {
     Route::post('/reset_password.php', [StaffPortalController::class, 'resetPassword']);
     Route::post('/dashboard.php', [StaffPortalController::class, 'manageDocuments'])->name('staff.documents.manage');
     Route::get('/data_invoice.php', [StaffPortalController::class, 'invoices'])->name('staff.invoices');
+    Route::get('/rekap_nomor.php', [StaffPortalController::class, 'numberRecap'])->name('staff.number-recap');
     Route::post('/data_invoice.php', [StaffPortalController::class, 'deleteInvoice'])->name('staff.invoices.delete');
     Route::get('/audit_log.php', [StaffPortalController::class, 'audit'])->name('staff.audit');
     Route::get('/manage_staff.php', [StaffPortalController::class, 'staffManagement'])->name('staff.manage');
