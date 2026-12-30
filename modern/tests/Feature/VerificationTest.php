@@ -128,6 +128,7 @@ final class VerificationTest extends TestCase
             $avatar=DB::table('staff')->where('id',$id)->value('avatar');
             $this->assertStringStartsWith('assets/avatars/av_'.$id.'_',$avatar);
             $this->assertFileExists($dir.'/'.basename($avatar));
+            $this->get('/'.$avatar)->assertOk()->assertHeader('Content-Type','image/png');
             $this->post('/api/avatar.php',['avatar'=>UploadedFile::fake()->create('bad.txt',1,'text/plain')])->assertSessionHasErrors('avatar');
             $this->get('/change_password.php')->assertOk()->assertSee('Password lama');
             $this->post('/change_password.php',['password_lama'=>'wrong','password_baru'=>'replacement123','password_konfirmasi'=>'replacement123'])->assertForbidden();
