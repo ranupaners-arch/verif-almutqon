@@ -11,7 +11,6 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
 
 final class StaffPortalController
 {
@@ -216,7 +215,7 @@ final class StaffPortalController
         return back()->with('success','Avatar berhasil diganti.');
     }
 
-    public function avatarFile(Request $request,string $filename): Response|RedirectResponse
+    public function avatarFile(Request $request,string $filename): Response|RedirectResponse|\Symfony\Component\HttpFoundation\BinaryFileResponse
     {
         $staff=DB::table('staff')->where('id',$request->session()->get('staff_id'))->where('is_active',1)->first(['id','avatar']);
         if(!$staff)return $this->logout($request);
