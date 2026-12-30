@@ -49,6 +49,8 @@ final class VerificationTest extends TestCase
 
     public function test_staff_portal_login_logout_and_deactivation(): void
     {
+        config(['staff.max_attempts' => 2]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.41']);
         $nip = 'P'.bin2hex(random_bytes(4));
         $credentials = ['nip'=>$nip, 'password'=>'synthetic-password'];
         $id = DB::table('staff')->insertGetId([
@@ -66,5 +68,9 @@ final class VerificationTest extends TestCase
         $this->post('/staff.php', $credentials)->assertRedirect(route('staff.dashboard'));
         DB::table('staff')->where('id', $id)->update(['is_active'=>0]);
         $this->get('/dashboard.php')->assertRedirect(route('staff.login'))->assertSessionMissing('staff_id');
+        $this->post('/staff.php', $credentials)->assertSessionHasErrors('nip');
+        $this->post('/staff.php', $credentials)->assertSessionHasErrors([
+            'nip' => 'Terlalu banyak percobaan. Coba lagi nanti.',
+        ]);
     }
 }

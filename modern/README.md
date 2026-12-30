@@ -29,4 +29,4 @@ Open /index.php#scan in a secure browser supporting BarcodeDetector (qr_code) an
 
 ## Staff session pilot
 
-Public page → /staff.php → /dashboard.php. Laravel web middleware applies only to staff pages. Active NIP/password login records audit events, rotates the session and rechecks active status on the read-only dashboard. Counts follow app/Support/dokumen_data.php. POST logout invalidates the session. Use isolated file sessions and a test APP_KEY. The pilot currently limits all login submissions to five per IP per 15 minutes, including successes. Reconcile with legacy failure-only limits before cutover. Operator actions remain on legacy.
+Public page → /staff.php → /dashboard.php. Laravel web middleware applies only to staff pages. Active NIP/password login records audit events, rotates the session and rechecks active status on the read-only dashboard. Counts follow app/Support/dokumen_data.php. POST logout invalidates the session. Use isolated file sessions and a test APP_KEY. The legacy login_failed window defaults to five failures per IP in 900 seconds. Successful authentication releases its own reservation only. Operator actions remain on legacy.

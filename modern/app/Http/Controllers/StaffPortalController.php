@@ -21,7 +21,9 @@ final class StaffPortalController
             'password' => ['required', 'string', 'max:1024'],
         ]);
         $ip = $request->ip() ?? 'unknown';
-        if (!$gate->allow('staff_portal', $ip, 5, 900)) {
+        // Reserve before checking credentials so simultaneous attempts share the same limit.
+        $attempt = $gate->reserve('login_failed', $ip, config('staff.max_attempts'), config('staff.window_seconds'));
+        if ($attempt === null) {
             return redirect()->route('staff.login')->withErrors(['nip'=>'Terlalu banyak percobaan. Coba lagi nanti.']);
         }
         $staff = DB::table('staff')->where('nip', $input['nip'])->where('is_active', 1)->first();
@@ -35,6 +37,7 @@ final class StaffPortalController
         if (!$valid) {
             return redirect()->route('staff.login')->withErrors(['nip'=>'ID pengguna atau kata sandi salah.']);
         }
+        DB::table('rate_limits')->where('id', $attempt)->delete();
         $request->session()->regenerate(true);
         $request->session()->put('staff_id', $staff->id);
 
