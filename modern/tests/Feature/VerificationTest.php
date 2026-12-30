@@ -154,7 +154,7 @@ final class VerificationTest extends TestCase
         }
     }
 
-    public function test_staff_number_recap_includes_gaps_and_excludes_invoices(): void
+    public function test_staff_number_recap_handles_large_ranges_and_excludes_invoices(): void
     {
         config(['staff.max_attempts'=>20]);
         $this->withServerVariables(['REMOTE_ADDR'=>'198.51.100.77']);
@@ -173,7 +173,7 @@ final class VerificationTest extends TestCase
         $this->post('/staff.php',['nip'=>'PILOT-RECAP','password'=>'synthetic-password'])->assertRedirect(route('staff.dashboard'));
         $this->get('/rekap_nomor.php')->assertOk()->assertSee('Rekap nomor dokumen')
             ->assertSee('#003')->assertSee('PILOT-NUM-001')->assertSee('PILOT-NUM-003')
-            ->assertSee('Belum terpakai')->assertSee('Lompat / belum terpakai')
+            ->assertSee('Rentang nomor terlalu besar')->assertSee('Lompat / belum terpakai')
             ->assertDontSee('PILOT-INVOICE-NO-RECAP');
     }
 
