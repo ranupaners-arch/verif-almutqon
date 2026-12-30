@@ -290,7 +290,7 @@ final class StaffPortalController
             });
             return redirect()->route('staff.login')->with('success','Password berhasil direset. Silakan masuk dengan password baru.');
         }
-        return response()->view('staff.reset-password',compact('valid','token'))->header('Referrer-Policy','no-referrer')->header('Cache-Control','no-store');
+        return response()->view('staff.reset-password',compact('disabled','valid','token'))->header('Referrer-Policy','no-referrer')->header('Cache-Control','no-store');
     }
 
     public function audit(Request $request): Response|RedirectResponse
