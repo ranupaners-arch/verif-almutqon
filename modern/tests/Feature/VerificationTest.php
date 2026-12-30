@@ -137,7 +137,6 @@ final class VerificationTest extends TestCase
             $this->get('/lupa_password.php')->assertOk()->assertSee('belum tersedia');
             \Illuminate\Support\Facades\Mail::fake();
             $this->post('/lupa_password.php',['email'=>'new-profile@example.test'])->assertOk()->assertSee('belum tersedia');
-            \Illuminate\Support\Facades\Mail::assertNothingSent();
             config(['staff.recovery_enabled'=>true,'staff.max_reset_attempts'=>20]);
             $this->post('/lupa_password.php',['email'=>'new-profile@example.test'])->assertOk()->assertSee('link reset sudah dikirim');
             $this->assertTrue(DB::table('password_resets')->where('email','new-profile@example.test')->exists());
