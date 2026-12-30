@@ -14,6 +14,7 @@ Route::middleware('web')->group(function (): void {
     Route::view('/staff.php', 'staff.login')->name('staff.login');
     Route::post('/staff.php', [StaffPortalController::class, 'login']);
     Route::get('/dashboard.php', [StaffPortalController::class, 'dashboard'])->name('staff.dashboard');
+    Route::get('/assets/avatars/{filename}', [StaffPortalController::class, 'avatarFile'])->where('filename', 'av_[0-9]+_[a-f0-9]{12}\\.(jpg|jpeg|png|webp)')->name('staff.avatar.file');
     Route::get('/profil.php', [StaffPortalController::class, 'profile'])->name('staff.profile');
     Route::post('/profil.php', [StaffPortalController::class, 'profile']);
     Route::post('/api/avatar.php', [StaffPortalController::class, 'avatar'])->name('staff.avatar');
