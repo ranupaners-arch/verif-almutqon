@@ -154,6 +154,27 @@ final class VerificationTest extends TestCase
         }
     }
 
+    public function test_staff_number_recap_includes_gaps_and_excludes_invoices(): void
+    {
+        $staff=(int)DB::table('staff')->insertGetId(['nip'=>'PILOT-RECAP','nama_lengkap'=>'Recap Pilot',
+            'jabatan'=>'Pengajar','email'=>'recap@example.test','role'=>'staff','is_active'=>1,
+            'password'=>password_hash('synthetic-password',PASSWORD_BCRYPT)]);
+        foreach([[1,'PILOT-NUM-001','active'],[3,'PILOT-NUM-003','revoked']] as [$number,$no,$status]){
+            DB::table('dokumen')->insert(['token'=>bin2hex(random_bytes(32)),'verification_code'=>strtoupper(bin2hex(random_bytes(3))),
+                'nomor_urut'=>$number,'jenis'=>'dokumen','no_surat'=>$no,'perihal'=>'Synthetic recap row',
+                'penerima'=>'Test','tanggal_dokumen'=>'2026-12-30','penandatangan'=>'Recap Pilot',
+                'jabatan'=>'Pengajar','staff_id'=>$staff,'status'=>$status]);
+        }
+        DB::table('dokumen')->insert(['token'=>bin2hex(random_bytes(32)),'verification_code'=>strtoupper(bin2hex(random_bytes(3))),
+            'jenis'=>'invoice','no_surat'=>'PILOT-INVOICE-NO-RECAP','perihal'=>'Synthetic invoice',
+            'penerima'=>'Test','tanggal_dokumen'=>'2026-12-30','penandatangan'=>'Finance','jabatan'=>'Admin','staff_id'=>$staff]);
+        $this->post('/staff.php',['nip'=>'PILOT-RECAP','password'=>'synthetic-password'])->assertRedirect(route('staff.dashboard'));
+        $this->get('/rekap_nomor.php')->assertOk()->assertSee('Rekap nomor dokumen')
+            ->assertSee('#003')->assertSee('PILOT-NUM-001')->assertSee('PILOT-NUM-003')
+            ->assertSee('Belum terpakai')->assertSee('Lompat / belum terpakai')
+            ->assertDontSee('PILOT-INVOICE-NO-RECAP');
+    }
+
     public function test_rate_limit_and_invalid_token(): void
     {
         config(['verification.max_attempts'=>1]);
