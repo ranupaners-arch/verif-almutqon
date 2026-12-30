@@ -46,5 +46,5 @@ fake mail transport; email delivery, staging configuration and SMTP were not tes
 ## Number recap pilot
 The read-only /rekap_nomor.php page follows the legacy rule: show only numbered
 documents, include unused numbers through 5,000, count gaps, and omit invoices.
-All active staff can view it. Synthetic PostgreSQL tests cover gaps, revoked
+All active staff can view it. Synthetic PostgreSQL tests cover large-range handling, revoked
 documents and invoice exclusion. Large ranges list used numbers only.
