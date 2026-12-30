@@ -58,7 +58,13 @@ final class VerificationTest extends TestCase
         $theirs=$makeDocument($other,'PILOT-OTHER-'.bin2hex(random_bytes(3)));
         try{
             $this->post('/staff.php',['nip'=>'PILOT-teacher','password'=>'synthetic-password'])->assertRedirect(route('staff.dashboard'));
-            $this->get('/dashboard.php')->assertOk()->assertSee('Riwayat dokumen')->assertSee('Unggah PDF');
+            $this->get('/dashboard.php')->assertOk()->assertSee('Riwayat dokumen')->assertSee('Buat dokumen baru')->assertSee('Unggah PDF');
+            $number='PILOT-CREATED-'.bin2hex(random_bytes(3));
+            $this->post('/dashboard.php',['action'=>'create_document','no_surat'=>$number,'perihal'=>'Synthetic operator test',
+                'penerima'=>'Synthetic Recipient','tanggal_dokumen'=>'2026-12-30','jabatan_ttd'=>'Pengajar'])->assertSessionHas('success');
+            $created=DB::table('dokumen')->where('no_surat',$number)->first();
+            $this->assertNotNull($created);$this->assertSame((string)$teacher,(string)$created->staff_id);
+            $this->assertSame(64,strlen($created->token));$this->assertSame(6,strlen($created->verification_code));
             $pdf=UploadedFile::fake()->createWithContent('pilot.pdf',"%PDF-1.4\\n%%EOF");
             $this->post('/dashboard.php',['action'=>'upload_pdf','doc_id'=>$mine,'file_surat'=>$pdf])->assertSessionHas('success');
             $this->assertNotNull(DB::table('dokumen')->where('id',$mine)->value('pdf_path'));
