@@ -1,0 +1,40 @@
+<?php
+namespace Tests\Feature;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+final class VerificationTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->assertSame('testing',app()->environment());
+        $this->assertSame('verif_test',DB::connection()->getDatabaseName());
+        DB::beginTransaction();
+    }
+    protected function tearDown(): void
+    {
+        if(DB::transactionLevel()>0) DB::rollBack();
+        parent::tearDown();
+    }
+    public function test_lookup_token_code_revocation_and_privacy(): void
+    {
+        $token=bin2hex(random_bytes(32));$code=strtoupper(bin2hex(random_bytes(3)));
+        $id=DB::table('dokumen')->insertGetId([
+            'token'=>$token,'verification_code'=>$code,'jenis'=>'invoice','no_surat'=>'PILOT-'.$code,
+            'perihal'=>'TEST RECEIPT','penerima'=>'PRIVATE RECIPIENT','tanggal_dokumen'=>'2026-01-01',
+            'penandatangan'=>'Test','jabatan'=>'Admin','pdf_path'=>'secret-file.pdf',
+        ]);
+        $this->get('/index.php?code='.$code)->assertOk()->assertSee('Dokumen Sah')->assertSee('Disamarkan')
+            ->assertDontSee('PRIVATE RECIPIENT')->assertDontSee($token)->assertDontSee('secret-file.pdf');
+        $this->get('/index.php?token='.$token)->assertOk()->assertSee('PRIVATE RECIPIENT')->assertDontSee('secret-file.pdf');
+        DB::table('dokumen')->where('id',$id)->update(['status'=>'revoked']);
+        $this->get('/index.php?token='.$token)->assertOk()->assertSee('dicabut')->assertDontSee('PRIVATE RECIPIENT');
+    }
+    public function test_rate_limit_and_invalid_token(): void
+    {
+        config(['verification.max_attempts'=>1]);
+        DB::table('rate_limits')->where('action','public_verify')->where('identifier','127.0.0.1')->delete();
+        $this->get('/index.php?token=bad')->assertOk()->assertSee('Format token tidak valid');
+        $this->get('/index.php?token=bad')->assertStatus(429);
+    }
+}

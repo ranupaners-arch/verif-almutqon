@@ -86,3 +86,13 @@ php "${ROOT}/tests/dashboard_test.php"
 php "${ROOT}/tests/staf_test.php"
 php "${ROOT}/tests/migrate_test.php"
 php "${ROOT}/tests/ratelimit_test.php"
+
+if [[ "${VERIF_MODERN_PILOT:-0}" == 1 ]]; then
+    (
+        cd "${ROOT}/modern"
+        export APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+        export CACHE_STORE=array SESSION_DRIVER=array QUEUE_CONNECTION=sync
+        find app bootstrap config routes tests -name '*.php' -print0 | xargs -0 -n1 php -l
+        composer test
+    )
+fi

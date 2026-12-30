@@ -3,7 +3,7 @@ name: tests
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'migration/**']
 
 permissions:
   contents: read
@@ -23,10 +23,17 @@ jobs:
         with:
           php-version: '8.3'
           extensions: curl, fileinfo, mbstring, pdo_pgsql
+          tools: composer:v2
           coverage: none
 
       - name: Periksa sintaks PHP
         run: find app public tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
 
+      - name: Install Laravel pilot dependencies
+        working-directory: modern
+        run: composer install --no-interaction --prefer-dist
+
       - name: Jalankan test (PostgreSQL sementara di Docker)
+        env:
+          VERIF_MODERN_PILOT: '1'
         run: tests/run.sh

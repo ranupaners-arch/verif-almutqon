@@ -19,7 +19,7 @@ Options -Indexes -ExecCGI
 # mod_rewrite; tanpa rewrite, file PHP di root (/index.php) tetap bisa dipakai.
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^(?:app|storage|docs|handoffs)(?:/|$) - [F,L,NC]
+    RewriteRule ^(?:app|storage|docs|handoffs|modern)(?:/|$) - [F,L,NC]
     RewriteRule ^public(?:/|$) - [L,NC]
     RewriteRule ^(?:index\.php)?$ public/index.php [L]
     RewriteRule ^(.+)$ public/$1 [L]
