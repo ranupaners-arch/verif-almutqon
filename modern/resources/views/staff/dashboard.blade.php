@@ -7,7 +7,7 @@
 </head>
 <body style="font-family:system-ui;color:#17251d;background:#f5f7f5;margin:0;padding:1rem">
 <main style="max-width:32rem;margin:5vh auto;padding:1.5rem;background:white;border-radius:1rem">
-    <a href="{{ route('verify') }}">Verifikasi publik</a> · <a href="{{ route('staff.invoices') }}">Data invoice</a> @if(in_array($staff->role,['admin','direktur'],true)) · <a href="{{ route('staff.audit') }}">Jejak audit</a>@endif
+    <a href="{{ route('verify') }}">Verifikasi publik</a> · <a href="{{ route('staff.invoices') }}">Data invoice</a> @if(in_array($staff->role,['admin','direktur'],true)) · <a href="{{ route('staff.audit') }}">Jejak audit</a> · <a href="{{ route('staff.manage') }}">Manajemen staf</a>@endif
     <h1>Dashboard staf</h1>
     <p>{{ $staff->nama_lengkap }} · {{ $staff->jabatan }}</p>
     <dl>
