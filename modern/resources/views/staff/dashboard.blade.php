@@ -15,6 +15,43 @@
         <dt>Seluruh dokumen lembaga</dt><dd>{{ $stats->total }}</dd>
         <dt>Seluruh invoice lembaga</dt><dd>{{ $stats->invoices }}</dd>
     </dl>
+    
+    @if(session('success'))<p role="status">{{ session('success') }}</p>@endif
+    @if($errors->any())<p role="alert">{{ $errors->first() }}</p>@endif
+    <section aria-labelledby="documents-title">
+        <h2 id="documents-title">Riwayat dokumen</h2>
+        <form method="get" action="{{ route('staff.dashboard') }}">
+            <label for="document-search">Cari nomor, perihal, atau penerima</label>
+            <input id="document-search" name="q" value="{{ $q }}">
+            <label for="document-status">Status</label>
+            <select id="document-status" name="status"><option value="">Semua</option><option value="active" @selected($status==='active')>Aktif</option><option value="revoked" @selected($status==='revoked')>Dicabut</option></select>
+            <button type="submit">Cari</button>
+        </form>
+        @forelse($documents as $document)
+            <article style="border-top:1px solid #dce4dc;padding:1rem 0">
+                <h3>{{ $document->no_surat }}</h3>
+                <p>{{ $document->perihal }} · {{ $document->penerima }} · {{ $document->tanggal_dokumen }}</p>
+                <p>Kode {{ $document->verification_code }} · {{ $document->status }} · {{ $document->pdf_path ? 'PDF terlampir' : 'Menunggu PDF' }} · {{ $document->staff_name ?? '—' }}</p>
+                <p><a href="{{ route('verify',['token'=>$document->token]) }}" target="_blank" rel="noopener">Lihat verifikasi</a></p>
+                @if(in_array($staff->role,['admin','direktur'],true)||(int)$document->staff_id===(int)$staff->id)
+                <form method="post" action="{{ route('staff.documents.manage') }}" enctype="multipart/form-data">
+                    @csrf<input type="hidden" name="action" value="upload_pdf"><input type="hidden" name="doc_id" value="{{ $document->id }}">
+                    <label for="file-{{ $document->id }}">PDF (maksimal 10 MB)</label>
+                    <input id="file-{{ $document->id }}" type="file" name="file_surat" accept="application/pdf,.pdf" required>
+                    <button type="submit">Unggah PDF</button>
+                </form>
+                @endif
+                @if(in_array($staff->role,['admin','direktur'],true))
+                <form method="post" action="{{ route('staff.documents.manage') }}">
+                    @csrf<input type="hidden" name="doc_id" value="{{ $document->id }}">
+                    <button name="action" value="{{ $document->status==='active'?'revoke_document':'restore_document' }}">{{ $document->status==='active'?'Cabut':'Aktifkan kembali' }}</button>
+                    <button name="action" value="delete_document">Hapus</button>
+                </form>
+                @endif
+            </article>
+        @empty<p>Belum ada dokumen yang cocok.</p>@endforelse
+        {{ $documents->links() }}
+    </section>
     <form method="post" action="{{ route('staff.login') }}">
         @csrf
         <button name="action" value="logout">Keluar</button>
