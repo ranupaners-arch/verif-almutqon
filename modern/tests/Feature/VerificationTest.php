@@ -46,4 +46,25 @@ final class VerificationTest extends TestCase
         $this->get('/index.php?token=bad')->assertOk()->assertSee('Format token tidak valid');
         $this->get('/index.php?token=bad')->assertStatus(429);
     }
+
+    public function test_staff_portal_login_logout_and_deactivation(): void
+    {
+        $nip = 'P'.bin2hex(random_bytes(4));
+        $credentials = ['nip'=>$nip, 'password'=>'synthetic-password'];
+        $id = DB::table('staff')->insertGetId([
+            'nip'=>$nip, 'nama_lengkap'=>'Pilot Staff', 'jabatan'=>'Pengajar',
+            'email'=>$nip.'@example.test', 'role'=>'staff', 'is_active'=>1,
+            'password'=>password_hash($credentials['password'], PASSWORD_BCRYPT),
+        ]);
+        $this->get('/')->assertSee(route('staff.login'));
+        $this->get('/dashboard.php')->assertRedirect(route('staff.login'));
+        $this->get('/staff.php')->assertOk()->assertSee('name="nip"', false);
+        $this->post('/staff.php', ['password'=>'wrong'] + $credentials)->assertSessionHasErrors('nip');
+        $this->post('/staff.php', $credentials)->assertRedirect(route('staff.dashboard'));
+        $this->get('/dashboard.php')->assertOk()->assertSee('Pilot Staff')->assertSee('Dokumen saya');
+        $this->post('/staff.php', ['action'=>'logout'])->assertSessionMissing('staff_id');
+        $this->post('/staff.php', $credentials)->assertRedirect(route('staff.dashboard'));
+        DB::table('staff')->where('id', $id)->update(['is_active'=>0]);
+        $this->get('/dashboard.php')->assertRedirect(route('staff.login'))->assertSessionMissing('staff_id');
+    }
 }

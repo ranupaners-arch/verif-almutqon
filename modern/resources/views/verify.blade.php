@@ -17,4 +17,4 @@
 @foreach(['no_surat'=>'Nomor dokumen','perihal'=>'Perihal','penerima'=>'Penerima','tanggal_dokumen'=>'Tanggal dokumen','penandatangan'=>'Penandatangan','jabatan'=>'Jabatan','verification_code'=>'Kode verifikasi'] as $key=>$label)
 <dt>{{ $label }}</dt><dd>{{ $result['document']->{$key} }}</dd>
 @endforeach</dl>@if($result['download'])<a href="{{ $result['download'] }}">Unduh PDF</a>@else<p>Untuk PDF, pindai QR pada dokumen asli.</p>@endif @endif
-<p>Versi pengujian. Pengelolaan staf masih menggunakan sistem lama.</p></main></body></html>
+<p><a id="staff" href="{{ route('staff.login') }}">Masuk sebagai staf</a></p></main></body></html>
