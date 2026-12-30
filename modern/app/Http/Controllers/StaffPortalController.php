@@ -80,7 +80,38 @@ final class StaffPortalController
         if(!$staff)return redirect()->route('staff.login');
         $admin=in_array($staff->role,['admin','direktur'],true);
         $action=$request->input('action');
-        if(!is_string($action)||!in_array($action,['upload_pdf','revoke_document','restore_document','delete_document'],true))abort(400);
+        if(!is_string($action)||!in_array($action,['create_document','upload_pdf','revoke_document','restore_document','delete_document'],true))abort(400);
+        if($action==='create_document'){
+            $input=$request->validate(['no_surat'=>['required','string','max:255'],'perihal'=>['required','string','max:255'],
+                'penerima'=>['required','string','max:255'],'tanggal_dokumen'=>['required','date_format:Y-m-d'],
+                'jabatan_ttd'=>['required','string','max:255']]);
+            $secret=(string)config('verification.secret');
+            abort_if(strlen($secret)<32,503);
+            try{
+                DB::transaction(function()use($input,$staff,$secret,$request):void{
+                    DB::select('SELECT pg_advisory_xact_lock(7310001)');
+                    if(DB::table('dokumen')->where('no_surat',trim($input['no_surat']))->exists())
+                        throw \Illuminate\Validation\ValidationException::withMessages(['no_surat'=>'Nomor surat sudah terdaftar.']);
+                    $type=DB::table('document_types')->where('code','dokumen')->where('is_active',1)->first();
+                    abort_unless($type,503);
+                    $sequence=null;
+                    if((int)$type->uses_sequence===1)$sequence=preg_match('/^(\\d+)/',trim($input['no_surat']),$m)
+                        ?(int)$m[1]:(int)DB::table('dokumen')->where('jenis','dokumen')->max('nomor_urut')+1;
+                    $token=hash_hmac('sha256',trim($input['no_surat']).trim($input['penerima']).$input['tanggal_dokumen'].bin2hex(random_bytes(16)),$secret);
+                    $code=strtoupper(bin2hex(random_bytes(3)));
+                    $id=DB::table('dokumen')->insertGetId(['token'=>$token,'verification_code'=>$code,'nomor_urut'=>$sequence,
+                        'jenis'=>'dokumen','no_surat'=>trim($input['no_surat']),'perihal'=>trim($input['perihal']),
+                        'penerima'=>trim($input['penerima']),'tanggal_dokumen'=>$input['tanggal_dokumen'],
+                        'penandatangan'=>$staff->nama_lengkap,'jabatan'=>trim($input['jabatan_ttd']),'staff_id'=>$staff->id,'status'=>'active']);
+                    DB::table('activity_log')->insert(['staff_id'=>$staff->id,'system_actor_id'=>null,'action'=>'create_doc',
+                        'dokumen_id'=>$id,'description'=>'Membuat dokumen: '.trim($input['no_surat']),'ip_address'=>$request->ip()??'unknown']);
+                });
+            }catch(\Illuminate\\Database\\QueryException $e){
+                if(str_contains($e->getMessage(),'dokumen_no_surat'))return back()->withErrors(['no_surat'=>'Nomor surat sudah terdaftar.']);
+                throw $e;
+            }
+            return back()->with('success','Dokumen dan kode verifikasi berhasil dibuat.');
+        }
         $data=$request->validate(['doc_id'=>['required','integer','min:1'],'file_surat'=>['nullable','file']]);
         $doc=DB::table('dokumen')->where('id',$data['doc_id'])->where('jenis','dokumen')->first();
         abort_unless($doc,404);
