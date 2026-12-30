@@ -156,6 +156,8 @@ final class VerificationTest extends TestCase
 
     public function test_staff_number_recap_includes_gaps_and_excludes_invoices(): void
     {
+        config(['staff.max_attempts'=>20]);
+        $this->withServerVariables(['REMOTE_ADDR'=>'198.51.100.77']);
         $staff=(int)DB::table('staff')->insertGetId(['nip'=>'PILOT-RECAP','nama_lengkap'=>'Recap Pilot',
             'jabatan'=>'Pengajar','email'=>'recap@example.test','role'=>'staff','is_active'=>1,
             'password'=>password_hash('synthetic-password',PASSWORD_BCRYPT)]);
