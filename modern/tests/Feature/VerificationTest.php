@@ -82,6 +82,15 @@ final class VerificationTest extends TestCase
             $this->post('/staff.php',['action'=>'logout'])->assertSessionMissing('staff_id');
             $this->post('/staff.php',['nip'=>'PILOT-admin','password'=>'synthetic-password'])->assertRedirect(route('staff.dashboard'));
             $this->get('/audit_log.php')->assertOk()->assertSee('Jejak audit')->assertSee('create_doc');
+            $this->get('/manage_staff.php')->assertOk()->assertSee('Manajemen staf');
+            $newNip='PILOT-NEW-'.bin2hex(random_bytes(3));
+            $this->post('/manage_staff.php',['action'=>'add','nip'=>$newNip,'nama_lengkap'=>'Synthetic New Staff',
+                'jabatan'=>'Pengajar','email'=>$newNip.'@example.test','role'=>'staff','password'=>'synthetic123'])->assertSessionHas('success');
+            $this->assertTrue(password_verify('synthetic123',(string)DB::table('staff')->where('nip',$newNip)->value('password')));
+            $this->post('/manage_staff.php',['action'=>'add','nip'=>'PILOT-DIR-'.bin2hex(random_bytes(3)),
+                'nama_lengkap'=>'Denied Director','jabatan'=>'Direktur','email'=>'denied@example.test','role'=>'direktur','password'=>'synthetic123'])->assertForbidden();
+            $this->post('/manage_staff.php',['action'=>'toggle_status','staff_id'=>$other])->assertForbidden();
+            $this->post('/manage_staff.php',['action'=>'reset_password','staff_id'=>$other,'new_password'=>'newpass123'])->assertForbidden();
             $this->post('/dashboard.php',['action'=>'revoke_document','doc_id'=>$mine])->assertSessionHas('success');
             $this->assertSame('revoked',DB::table('dokumen')->where('id',$mine)->value('status'));
             $this->post('/dashboard.php',['action'=>'delete_document','doc_id'=>$theirs])->assertSessionHas('success');
