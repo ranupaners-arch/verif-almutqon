@@ -103,6 +103,57 @@ final class VerificationTest extends TestCase
         }
     }
 
+    public function test_staff_profile_password_and_gated_recovery_use_synthetic_accounts(): void
+    {
+        $dir=sys_get_temp_dir().'/verif-avatar-'.bin2hex(random_bytes(8));mkdir($dir,0700,true);
+        config(['verification.avatar_dir'=>$dir,'staff.max_attempts'=>20,'staff.recovery_enabled'=>false]);
+        $this->withServerVariables(['REMOTE_ADDR'=>'198.51.100.35']);
+        $make=fn(string $nip,string $email)=>(int)DB::table('staff')->insertGetId([
+            'nip'=>$nip,'nama_lengkap'=>'Pilot Staff','jabatan'=>'Pengajar','email'=>$email,
+            'role'=>'staff','is_active'=>1,'password'=>password_hash('synthetic-password',PASSWORD_BCRYPT),
+        ]);
+        $id=$make('PILOT-PROFILE','profile@example.test');
+        $other=$make('PILOT-OTHER-EMAIL','other@example.test');
+        try{
+            $this->post('/staff.php',['nip'=>'PILOT-PROFILE','password'=>'synthetic-password'])->assertRedirect(route('staff.dashboard'));
+            $this->get('/profil.php')->assertOk()->assertSee('Profil staf')->assertSee('profile@example.test');
+            $this->post('/profil.php',['action'=>'save_name','nama_lengkap'=>'Updated Pilot'])->assertSessionHas('success');
+            $this->assertSame('Updated Pilot',DB::table('staff')->where('id',$id)->value('nama_lengkap'));
+            $this->post('/profil.php',['action'=>'save_email','email_baru'=>'other@example.test','password_lama'=>'bad-password'])->assertForbidden();
+            $this->post('/profil.php',['action'=>'save_email','email_baru'=>'other@example.test','password_lama'=>'synthetic-password'])->assertUnprocessable();
+            $this->post('/profil.php',['action'=>'save_email','email_baru'=>'new-profile@example.test','password_lama'=>'synthetic-password'])->assertSessionHas('success');
+            $this->assertSame('new-profile@example.test',DB::table('staff')->where('id',$id)->value('email'));
+            $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+nm4sAAAAASUVORK5CYII=');
+            $this->post('/api/avatar.php',['avatar'=>UploadedFile::fake()->createWithContent('avatar.png',$png)])->assertSessionHas('success');
+            $avatar=DB::table('staff')->where('id',$id)->value('avatar');
+            $this->assertStringStartsWith('assets/avatars/av_'.$id.'_',$avatar);
+            $this->assertFileExists($dir.'/'.basename($avatar));
+            $this->post('/api/avatar.php',['avatar'=>UploadedFile::fake()->create('bad.txt',1,'text/plain')])->assertSessionHasErrors('avatar');
+            $this->get('/change_password.php')->assertOk()->assertSee('Password lama');
+            $this->post('/change_password.php',['password_lama'=>'wrong','password_baru'=>'replacement123','password_konfirmasi'=>'replacement123'])->assertForbidden();
+            $this->post('/change_password.php',['password_lama'=>'synthetic-password','password_baru'=>'replacement123','password_konfirmasi'=>'replacement123'])->assertSessionHas('success');
+            $this->assertTrue(password_verify('replacement123',(string)DB::table('staff')->where('id',$id)->value('password')));
+            $this->get('/lupa_password.php')->assertOk()->assertSee('belum tersedia');
+            \Illuminate\Support\Facades\Mail::fake();
+            $this->post('/lupa_password.php',['email'=>'new-profile@example.test'])->assertOk()->assertSee('belum tersedia');
+            \Illuminate\Support\Facades\Mail::assertNothingSent();
+            config(['staff.recovery_enabled'=>true,'staff.max_reset_attempts'=>20]);
+            $this->post('/lupa_password.php',['email'=>'new-profile@example.test'])->assertOk()->assertSee('link reset sudah dikirim');
+            $this->assertTrue(DB::table('password_resets')->where('email','new-profile@example.test')->exists());
+            $token=bin2hex(random_bytes(32));
+            $resetId=DB::table('password_resets')->insertGetId(['email'=>'new-profile@example.test','token'=>hash('sha256',$token),'expires_at'=>now()->addMinutes(30),'used'=>0]);
+            $this->get('/reset_password.php?token='.$token)->assertOk()->assertSee('Buat password baru');
+            $this->post('/reset_password.php',['token'=>$token,'password'=>'resetpass123','konfirmasi_password'=>'resetpass123'])->assertRedirect(route('staff.login'));
+            $this->assertTrue(password_verify('resetpass123',(string)DB::table('staff')->where('id',$id)->value('password')));
+            $this->assertSame(1,(int)DB::table('password_resets')->where('id',$resetId)->value('used'));
+            $this->post('/reset_password.php',['token'=>$token,'password'=>'replaypass123','konfirmasi_password'=>'replaypass123'])->assertUnprocessable();
+            $this->assertTrue(DB::table('activity_log')->where('staff_id',$id)->whereIn('action',['change_name','change_email','change_avatar','change_password','reset_password'])->exists());
+        }finally{
+            foreach(glob($dir.'/*')?:[] as $file)unlink($file);
+            if(is_dir($dir))rmdir($dir);
+        }
+    }
+
     public function test_rate_limit_and_invalid_token(): void
     {
         config(['verification.max_attempts'=>1]);
