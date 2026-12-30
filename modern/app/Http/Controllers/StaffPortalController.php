@@ -74,6 +74,39 @@ final class StaffPortalController
     }
 
 
+
+    public function invoices(Request $request): Response|RedirectResponse
+    {
+        $staff=DB::table('staff')->where('id',$request->session()->get('staff_id'))
+            ->where('is_active',1)->first(['id','nama_lengkap','role']);
+        if(!$staff)return $this->logout($request);
+        $invoices=DB::table('dokumen as d')->leftJoin('staff as s','s.id','=','d.staff_id')
+            ->leftJoin('system_actors as sa','sa.id','=','d.system_actor_id')->where('d.jenis','invoice')
+            ->orderByDesc('d.created_at')->orderByDesc('d.id')
+            ->select('d.*',DB::raw("COALESCE(s.nama_lengkap, sa.display_name) AS staff_name"))->paginate(15);
+        $total=DB::table('dokumen')->where('jenis','invoice')->count();
+        return response()->view('staff.invoices',compact('staff','invoices','total'))
+            ->header('Cache-Control','private, no-store');
+    }
+
+    public function deleteInvoice(Request $request, PdfFiles $pdf): RedirectResponse
+    {
+        $staff=DB::table('staff')->where('id',$request->session()->get('staff_id'))
+            ->where('is_active',1)->first(['id','role']);
+        if(!$staff)return $this->logout($request);
+        abort_unless(in_array($staff->role,['admin','direktur'],true),403);
+        $data=$request->validate(['doc_id'=>['required','integer','min:1']]);
+        $invoice=DB::table('dokumen')->where('id',$data['doc_id'])->where('jenis','invoice')->first();
+        abort_unless($invoice,404);
+        DB::transaction(function()use($staff,$invoice,$request):void{
+            DB::table('activity_log')->insert(['staff_id'=>$staff->id,'system_actor_id'=>null,'action'=>'delete_document',
+                'dokumen_id'=>null,'description'=>'Menghapus invoice: '.$invoice->no_surat,'ip_address'=>$request->ip()??'unknown']);
+            DB::table('dokumen')->where('id',$invoice->id)->delete();
+        });
+        $pdf->deletePrivate($invoice->pdf_path);
+        return back()->with('success','Invoice berhasil dihapus.');
+    }
+
     public function manageDocuments(Request $request, PdfFiles $pdf, RateGate $gate): RedirectResponse
     {
         $staff=DB::table('staff')->where('id',$request->session()->get('staff_id'))->where('is_active',1)->first(['id','role','nama_lengkap']);
