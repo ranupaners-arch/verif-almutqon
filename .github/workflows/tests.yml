@@ -49,3 +49,9 @@ jobs:
           VERIF_TARGET: modern
           ALMUTQON_CLIENT_PATH: ${{ github.workspace }}/client-contract-source/src/Integration/VerifClient.php
         run: tests/run.sh
+      - name: Export public dependency lockfiles for migration review
+        working-directory: modern
+        run: |
+          echo 'LOCK-COMPOSER-BEGIN'
+          base64 -w 4096 composer.lock | sed 's/^/LOCK-COMPOSER:/'
+          echo 'LOCK-COMPOSER-END'
