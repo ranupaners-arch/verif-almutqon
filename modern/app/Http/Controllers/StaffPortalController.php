@@ -236,7 +236,7 @@ final class StaffPortalController
     public function forgotPassword(Request $request, RateGate $gate): Response|RedirectResponse
     {
         if(!config('staff.recovery_enabled'))return response()->view('staff.forgot-password',['disabled'=>true,'sent'=>false]);
-        $sent=false;$error=null;
+        $disabled=false;$sent=false;$error=null;
         if($request->isMethod('post')){
             $data=$request->validate(['email'=>['required','email','max:255']]);
             $attempt=$gate->reserve('password_reset_request',$request->ip()??'unknown',config('staff.max_reset_attempts'),config('staff.reset_window_seconds'));
