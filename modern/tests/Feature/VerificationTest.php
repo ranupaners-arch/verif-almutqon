@@ -1,6 +1,7 @@
 <?php
 namespace Tests\Feature;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 final class VerificationTest extends TestCase
 {
@@ -39,6 +40,43 @@ final class VerificationTest extends TestCase
         DB::table('dokumen')->where('id',$id)->update(['status'=>'revoked']);
         $this->get('/index.php?token='.$token)->assertOk()->assertSee('dicabut')->assertDontSee('PRIVATE RECIPIENT');
     }
+    public function test_staff_document_ui_enforces_upload_ownership_and_admin_actions(): void
+    {
+        $dir=sys_get_temp_dir().'/verif-staff-'.bin2hex(random_bytes(8));mkdir($dir,0700,true);
+        config(['verification.upload_dir'=>$dir,'verification.max_upload_bytes'=>10485760]);
+        $makeStaff=fn(string $role,string $suffix)=>(int)DB::table('staff')->insertGetId([
+            'nip'=>'PILOT-'.$suffix,'nama_lengkap'=>'Pilot '.$suffix,'jabatan'=>'Pengajar',
+            'email'=>$suffix.'@example.test','role'=>$role,'is_active'=>1,'password'=>password_hash('synthetic-password',PASSWORD_BCRYPT),
+        ]);
+        $teacher=$makeStaff('staff','teacher');$other=$makeStaff('staff','other');$admin=$makeStaff('admin','admin');
+        $makeDocument=fn(int $staff,string $number)=>(int)DB::table('dokumen')->insertGetId([
+            'token'=>bin2hex(random_bytes(32)),'verification_code'=>strtoupper(bin2hex(random_bytes(3))),
+            'jenis'=>'dokumen','no_surat'=>$number,'perihal'=>'Pilot document','penerima'=>'Synthetic User',
+            'tanggal_dokumen'=>'2026-12-30','penandatangan'=>'Pilot','jabatan'=>'Pengajar','staff_id'=>$staff,
+        ]);
+        $mine=$makeDocument($teacher,'PILOT-OWN-'.bin2hex(random_bytes(3)));
+        $theirs=$makeDocument($other,'PILOT-OTHER-'.bin2hex(random_bytes(3)));
+        try{
+            $this->post('/staff.php',['nip'=>'PILOT-teacher','password'=>'synthetic-password'])->assertRedirect(route('staff.dashboard'));
+            $this->get('/dashboard.php')->assertOk()->assertSee('Riwayat dokumen')->assertSee('Unggah PDF');
+            $pdf=UploadedFile::fake()->createWithContent('pilot.pdf',"%PDF-1.4\\n%%EOF");
+            $this->post('/dashboard.php',['action'=>'upload_pdf','doc_id'=>$mine,'file_surat'=>$pdf])->assertSessionHas('success');
+            $this->assertNotNull(DB::table('dokumen')->where('id',$mine)->value('pdf_path'));
+            $this->post('/dashboard.php',['action'=>'upload_pdf','doc_id'=>$theirs,
+                'file_surat'=>UploadedFile::fake()->createWithContent('blocked.pdf',"%PDF-1.4\\n%%EOF")])->assertForbidden();
+            $this->post('/dashboard.php',['action'=>'revoke_document','doc_id'=>$mine])->assertForbidden();
+            $this->post('/staff.php',['action'=>'logout'])->assertSessionMissing('staff_id');
+            $this->post('/staff.php',['nip'=>'PILOT-admin','password'=>'synthetic-password'])->assertRedirect(route('staff.dashboard'));
+            $this->post('/dashboard.php',['action'=>'revoke_document','doc_id'=>$mine])->assertSessionHas('success');
+            $this->assertSame('revoked',DB::table('dokumen')->where('id',$mine)->value('status'));
+            $this->post('/dashboard.php',['action'=>'delete_document','doc_id'=>$theirs])->assertSessionHas('success');
+            $this->assertFalse(DB::table('dokumen')->where('id',$theirs)->exists());
+        }finally{
+            foreach(glob($dir.'/*')?:[] as $file)unlink($file);
+            if(is_dir($dir))rmdir($dir);
+        }
+    }
+
     public function test_rate_limit_and_invalid_token(): void
     {
         config(['verification.max_attempts'=>1]);
