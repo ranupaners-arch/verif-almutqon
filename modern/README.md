@@ -19,6 +19,10 @@ Checkpoint: revision 29bed81c9fe7ac0e7f6a673e4ccbc27cca79111a, GitHub Actions ru
 
 ## Remaining production gates
 
-Human staff login/session, dashboard, staff management, profile and password recovery UI, invoice/document operator views, audit/reporting views, camera QR scanning and exact UI parity remain pending. Test concurrency, file/storage reconciliation, rate-limit cleanup, authorization, accessibility and production-sized staging data before cutover.
+Human staff login/session, dashboard, staff management, profile and password recovery UI, invoice/document operator views, audit/reporting views, continuous camera scanning and exact UI parity remain pending. Test concurrency, file/storage reconciliation, rate-limit cleanup, authorization, accessibility and production-sized staging data before cutover.
 
 Preserve database IDs, existing public verification links, tokens, PDFs, staff links and the legacy APP_SECRET_KEY during actual deployment; staging must use test keys. Coordinate with the Almutqon migration ledger and its CUTOVER.md checklist. Obtain owner approval before production routing changes, rehearse backup/restore, and never run simultaneous conflicting legacy and Laravel writers. No live database, production server or secret was accessed by the pilot.
+
+## QR photo pilot
+
+Open /index.php#scan in a secure browser supporting BarcodeDetector (qr_code) and image bitmap decoding. Capture a still or choose one image up to 12 MB. Decoding stays local. Only a six-character code or 64-digit hexadecimal token goes to the existing verification endpoint. Manual entry remains available. Test device support, camera permissions and static .mjs MIME handling on staging before rollout.

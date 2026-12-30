@@ -16,6 +16,15 @@ final class VerificationTest extends TestCase
         if(DB::transactionLevel()>0) DB::rollBack();
         parent::tearDown();
     }
+    public function test_scan_and_manual_lookup_share_the_verification_page(): void
+    {
+        foreach (['/', '/index.php'] as $path) {
+            $this->get($path)->assertOk()->assertSee('id="scan"', false)
+                ->assertSee('capture="environment"', false)->assertSee('scan.mjs')
+                ->assertSee('name="code"', false);
+        }
+    }
+
     public function test_lookup_token_code_revocation_and_privacy(): void
     {
         $token=bin2hex(random_bytes(32));$code=strtoupper(bin2hex(random_bytes(3)));
