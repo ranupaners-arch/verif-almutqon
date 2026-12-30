@@ -14,6 +14,15 @@ Route::middleware('web')->group(function (): void {
     Route::view('/staff.php', 'staff.login')->name('staff.login');
     Route::post('/staff.php', [StaffPortalController::class, 'login']);
     Route::get('/dashboard.php', [StaffPortalController::class, 'dashboard'])->name('staff.dashboard');
+    Route::get('/profil.php', [StaffPortalController::class, 'profile'])->name('staff.profile');
+    Route::post('/profil.php', [StaffPortalController::class, 'profile']);
+    Route::post('/api/avatar.php', [StaffPortalController::class, 'avatar'])->name('staff.avatar');
+    Route::get('/change_password.php', [StaffPortalController::class, 'changePassword'])->name('staff.password');
+    Route::post('/change_password.php', [StaffPortalController::class, 'changePassword']);
+    Route::get('/lupa_password.php', [StaffPortalController::class, 'forgotPassword'])->name('staff.recovery');
+    Route::post('/lupa_password.php', [StaffPortalController::class, 'forgotPassword']);
+    Route::get('/reset_password.php', [StaffPortalController::class, 'resetPassword'])->name('staff.reset');
+    Route::post('/reset_password.php', [StaffPortalController::class, 'resetPassword']);
     Route::post('/dashboard.php', [StaffPortalController::class, 'manageDocuments'])->name('staff.documents.manage');
     Route::get('/data_invoice.php', [StaffPortalController::class, 'invoices'])->name('staff.invoices');
     Route::post('/data_invoice.php', [StaffPortalController::class, 'deleteInvoice'])->name('staff.invoices.delete');
