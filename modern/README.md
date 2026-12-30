@@ -10,7 +10,7 @@ Use a disposable database and storage. From modern/ copy .env.example to .env, c
 
 - Public verification at / and /index.php, token priority, legacy partial recipient masking for short codes, revocation and rate limiting.
 - Document API at /api/v1/dokumen.php: create, replace_pdf, revoke and restore; legacy response shape, code_6digit alias, document types, numbering, audit and idempotent creation.
-- Staff API at /api/v1/staf.php: upsert, toggle, rename_id, update_email, update_password, update_profile. Transactional updates, protected director/system accounts, exact-link checks and conservative avatar cleanup.
+- Staff API at /api/v1/staf.php: upsert, toggle, rename_id, update_email, update_password, update_profile. Transactional updates, protected director/system accounts, exact-link checks and conservative avatar cleanup. Staff session dashboard now lists/searches document records, creates documents, uploads owned PDFs, and gates revoke/restore/delete actions by role.
 - Signed /download.php PDF access preserves legacy HMAC contract; short code alone does not grant a download.
 - Original HTTP contract suite runs unchanged against Laravel on a fresh disposable database; actual Almutqon VerifClient tests create, idempotence, upload, revoke and staff upsert.
 - Composer lockfile committed and verified.
@@ -19,7 +19,7 @@ Checkpoint: revision 29bed81c9fe7ac0e7f6a673e4ccbc27cca79111a, GitHub Actions ru
 
 ## Remaining production gates
 
-Full dashboard, staff management, profile and password recovery UI, invoice/document operator views, audit/reporting views, continuous camera scanning and exact UI parity remain pending. Test concurrency, file/storage reconciliation, rate-limit cleanup, authorization, accessibility and production-sized staging data before cutover.
+Staff account management, profile and password recovery UI, invoice operator views, audit/reporting views, continuous camera scanning and exact UI parity remain pending. Test concurrency, file/storage reconciliation, rate-limit cleanup, authorization, accessibility and production-sized staging data before cutover.
 
 Preserve database IDs, existing public verification links, tokens, PDFs, staff links and the legacy APP_SECRET_KEY during actual deployment; staging must use test keys. Coordinate with the Almutqon migration ledger and its CUTOVER.md checklist. Obtain owner approval before production routing changes, rehearse backup/restore, and never run simultaneous conflicting legacy and Laravel writers. No live database, production server or secret was accessed by the pilot.
 
