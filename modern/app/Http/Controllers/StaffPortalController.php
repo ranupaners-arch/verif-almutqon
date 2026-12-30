@@ -106,7 +106,7 @@ final class StaffPortalController
                     DB::table('activity_log')->insert(['staff_id'=>$staff->id,'system_actor_id'=>null,'action'=>'create_doc',
                         'dokumen_id'=>$id,'description'=>'Membuat dokumen: '.trim($input['no_surat']),'ip_address'=>$request->ip()??'unknown']);
                 });
-            }catch(\Illuminate\\Database\\QueryException $e){
+            }catch(\Illuminate\Database\QueryException $e){
                 if(str_contains($e->getMessage(),'dokumen_no_surat'))return back()->withErrors(['no_surat'=>'Nomor surat sudah terdaftar.']);
                 throw $e;
             }
