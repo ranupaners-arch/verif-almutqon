@@ -76,7 +76,7 @@ final class StaffPortalController
 
     public function manageDocuments(Request $request, PdfFiles $pdf, RateGate $gate): RedirectResponse
     {
-        $staff=DB::table('staff')->where('id',$request->session()->get('staff_id'))->where('is_active',1)->first(['id','role']);
+        $staff=DB::table('staff')->where('id',$request->session()->get('staff_id'))->where('is_active',1)->first(['id','role','nama_lengkap']);
         if(!$staff)return redirect()->route('staff.login');
         $admin=in_array($staff->role,['admin','direktur'],true);
         $action=$request->input('action');
