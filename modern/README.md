@@ -19,7 +19,7 @@ Checkpoint: revision 29bed81c9fe7ac0e7f6a673e4ccbc27cca79111a, GitHub Actions ru
 
 ## Remaining production gates
 
-Staff account management, profile and password recovery UI, invoice operator views, audit/reporting views, continuous camera scanning and exact UI parity remain pending. Test concurrency, file/storage reconciliation, rate-limit cleanup, authorization, accessibility and production-sized staging data before cutover.
+Staff management, profile, password change and a gated email recovery pilot are implemented. Invoice listing/deletion and filtered audit are implemented; the legacy invoice page has no edit/update action. Number recap, continuous camera scanning and exact UI parity remain pending. Test concurrency, file/storage reconciliation, rate-limit cleanup, authorization, accessibility and production-sized staging data before cutover.
 
 Preserve database IDs, existing public verification links, tokens, PDFs, staff links and the legacy APP_SECRET_KEY during actual deployment; staging must use test keys. Coordinate with the Almutqon migration ledger and its CUTOVER.md checklist. Obtain owner approval before production routing changes, rehearse backup/restore, and never run simultaneous conflicting legacy and Laravel writers. No live database, production server or secret was accessed by the pilot.
 
@@ -29,4 +29,15 @@ Open /index.php#scan in a secure browser supporting BarcodeDetector (qr_code) an
 
 ## Staff session pilot
 
-Public page → /staff.php → /dashboard.php. Laravel web middleware applies only to staff pages. Active NIP/password login records audit events, rotates the session and rechecks active status on the read-only dashboard. Counts follow app/Support/dokumen_data.php. POST logout invalidates the session. Use isolated file sessions and a test APP_KEY. The legacy login_failed window defaults to five failures per IP in 900 seconds. Successful authentication releases its own reservation only. Document operator actions now include the staff dashboard, document creation/list/search, owned PDF upload, admin/director revoke/restore/delete, invoice listing and admin/director deletion, and a filtered admin/director audit view. Staff profile and password recovery UI, invoice updates, broader reporting, and full visual parity remain pending.
+Public page → /staff.php → /dashboard.php. Laravel web middleware applies only to staff pages. Active NIP/password login records audit events, rotates the session and rechecks active status on the read-only dashboard. Counts follow app/Support/dokumen_data.php. POST logout invalidates the session. Use isolated file sessions and a test APP_KEY. The legacy login_failed window defaults to five failures per IP in 900 seconds. Successful authentication releases its own reservation only. Document operator actions now include the staff dashboard, document creation/list/search, owned PDF upload, admin/director revoke/restore/delete, invoice listing and admin/director deletion, filtered admin/director audit, staff name/email/avatar changes, password change, and one-time 30-minute password reset links. Recovery is disabled by default with STAFF_RECOVERY_ENABLED=false; test mail is faked. Legacy data_invoice.php only lists and deletes invoices, so the pilot adds no invoice edit behavior. Number recap and broader reporting remain pending.
+
+
+## Staff account pilot
+The staff portal now includes /profil.php (name, avatar and email changes), /change_password.php,
+and the legacy reset endpoints /lupa_password.php and /reset_password.php. Name, email,
+avatar, password and reset writes are audited. Email changes require the current password;
+avatar files are MIME and size checked and served through the authenticated owner route.
+Reset requests are rate-limited, enumeration-neutral, use hashed one-time tokens with a
+30-minute expiry, and update password hashes with the legacy letter-and-number rule.
+Email recovery stays off unless STAFF_RECOVERY_ENABLED is explicitly enabled. CI uses a
+fake mail transport; email delivery, staging configuration and SMTP were not tested.
