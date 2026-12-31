@@ -351,9 +351,14 @@ final class StaffPortalController
         $staff=DB::table('staff')->where('id',$request->session()->get('staff_id'))->where('is_active',1)->first(['id','nama_lengkap','jabatan','role']);
         if(!$staff)return $this->logout($request);
         $rows=DB::table('dokumen')->where('jenis','dokumen')->whereNotNull('nomor_urut')
-            ->orderBy('nomor_urut')->get(['nomor_urut','no_surat','perihal','tanggal_dokumen','status','verification_code']);
+            ->orderBy('nomor_urut')->orderBy('id')
+            ->get(['nomor_urut','no_surat','perihal','tanggal_dokumen','status','verification_code']);
         $byNumber=[];$max=0;
-        foreach($rows as $row){$number=(int)$row->nomor_urut;$byNumber[$number]=$row;if($number>$max)$max=$number;}
+        foreach($rows as $row){
+            $number=(int)$row->nomor_urut;
+            $byNumber[$number][]=$row;
+            if($number>$max)$max=$number;
+        }
         $numbers=$max<=5000?($max>0?range(1,$max):[]):array_keys($byNumber);
         $gaps=max(0,$max-count(array_filter(array_keys($byNumber),static fn(int $number):bool=>$number>=1)));
         return response()->view('staff.number-recap',compact('staff','byNumber','max','numbers','gaps'))

@@ -27,8 +27,9 @@
 <div class="table-wrap"><table class="table"><thead><tr><th>Nomor</th><th>No. Surat</th><th>Perihal</th><th>Tanggal</th><th>Status</th></tr></thead><tbody>
 @foreach($numbers as $number)
 @if(isset($byNumber[$number]))
-@php($row=$byNumber[$number])
+@foreach($byNumber[$number] as $row)
 <tr><td>#{{ str_pad((string)$number,3,'0',STR_PAD_LEFT) }}</td><td><strong>{{ $row->no_surat }}</strong><br><small>{{ $row->verification_code }}</small></td><td>{{ $row->perihal }}</td><td>{{ \Illuminate\Support\Carbon::parse($row->tanggal_dokumen)->format('d M Y') }}</td><td>{{ $row->status==='active'?'Aktif':'Dicabut' }}</td></tr>
+@endforeach
 @else
 <tr><td>#{{ str_pad((string)$number,3,'0',STR_PAD_LEFT) }}</td><td colspan="4">Belum terpakai</td></tr>
 @endif

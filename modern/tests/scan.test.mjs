@@ -111,3 +111,108 @@ test('decoder error stops stream and photo decode closes its local bitmap', asyn
     assert.equal(photo.bitmapState.closed, true);
     assert.deepEqual(photo.redirects, ['https://verif.example.test/index.php?code=ABC123']);
 });
+
+
+test('local QR library fallback waits for click and navigates only to the local form', async () => {
+    const status = element(), video = element(), start = element(), stop = element(), photo = element();
+    const host = element(); host.id = 'qr-fallback';
+    const listeners = new Map(), docListeners = new Map(), redirects = [];
+    const state = {starts: 0, stops: 0, clears: 0, startArgs: null, scanFiles: 0, last: null};
+    class FakeHtml5Qrcode {
+        constructor(id) { this.id = id; state.last = this; }
+        async start(camera, config, success) {
+            state.starts++; state.startArgs = [camera, config]; this.success = success;
+        }
+        async stop() { state.stops++; }
+        async clear() { state.clears++; }
+        async scanFile() { state.scanFiles++; return 'ABC123'; }
+    }
+    const panel = {
+        querySelector(selector) {
+            return ({
+                '[role=status]': status, video,
+                '[data-scan-start]': start, '[data-scan-stop]': stop,
+                '[data-qr-fallback]': host,
+            })[selector] ?? null;
+        },
+        querySelectorAll() { return [photo]; },
+        appendChild(node) { node.parentNode = this; },
+    };
+    const document = {
+        hidden: false,
+        createElement() { return {...element(), style: {}, remove() {}}; },
+        addEventListener(name, fn) { docListeners.set(name, fn); },
+        removeEventListener(name) { docListeners.delete(name); },
+    };
+    const window = {
+        addEventListener(name, fn) { listeners.set(name, fn); },
+        removeEventListener(name) { listeners.delete(name); },
+        location: {assign(url) { redirects.push(url); }},
+    };
+    const cleanup = setupScanner(panel, {action: '/index.php'}, {
+        window, document, Html5Qrcode: FakeHtml5Qrcode,
+        navigate(url) { redirects.push(url); },
+        baseUrl: 'https://verif.example.test',
+    });
+
+    assert.equal(state.starts, 0);
+    await start.fire('click');
+    assert.equal(state.starts, 1);
+    assert.deepEqual(state.startArgs[0], {facingMode: 'environment'});
+    assert.equal(state.startArgs[1].fps, 5);
+    assert.equal(host.hidden, false);
+
+    state.last.success('https://outside.invalid/verify?code=ABC123');
+    assert.deepEqual(redirects, ['https://verif.example.test/index.php?code=ABC123']);
+    assert.equal(state.stops, 1);
+    assert.equal(host.hidden, true);
+
+    cleanup();
+});
+
+test('local QR library fallback decodes selected image and stops on page leave', async () => {
+    const status = element(), video = element(), start = element(), stop = element(), photo = element();
+    const host = element(); host.id = 'qr-fallback';
+    const listeners = new Map(), docListeners = new Map(), redirects = [];
+    const state = {starts: 0, stops: 0, clears: 0, scanFiles: 0, last: null};
+    class FakeHtml5Qrcode {
+        constructor(id) { this.id = id; state.last = this; }
+        async start() { state.starts++; }
+        async stop() { state.stops++; }
+        async clear() { state.clears++; }
+        async scanFile() { state.scanFiles++; return 'ZXCV12'; }
+    }
+    const panel = {
+        querySelector(selector) {
+            return ({'[role=status]':status, video, '[data-scan-start]':start,
+                '[data-scan-stop]':stop, '[data-qr-fallback]':host})[selector] ?? null;
+        },
+        querySelectorAll() { return [photo]; },
+        appendChild(node) { node.parentNode = this; },
+    };
+    const document = {
+        hidden: false,
+        createElement() { return {...element(), style: {}, remove() {}}; },
+        addEventListener(name, fn) { docListeners.set(name, fn); },
+        removeEventListener(name) { docListeners.delete(name); },
+    };
+    const window = {
+        addEventListener(name, fn) { listeners.set(name, fn); },
+        removeEventListener(name) { listeners.delete(name); },
+        location: {assign() {}},
+    };
+    const cleanup = setupScanner(panel, {action:'/index.php'}, {
+        window, document, Html5Qrcode:FakeHtml5Qrcode,
+        navigate(url) { redirects.push(url); }, baseUrl:'https://verif.example.test',
+    });
+    photo.files = [{size:100}];
+    await photo.fire('change');
+    assert.equal(state.scanFiles, 1);
+    assert.deepEqual(redirects, ['https://verif.example.test/index.php?code=ZXCV12']);
+
+    await start.fire('click');
+    docListeners.get('visibilitychange') && (document.hidden = true, docListeners.get('visibilitychange')());
+    await Promise.resolve();
+    assert.ok(state.stops >= 1);
+    cleanup();
+});

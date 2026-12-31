@@ -24,7 +24,7 @@
         <div class="landing">
             <div class="landing__nav" role="tablist" aria-label="Menu utama">
                 <button type="button" id="btn-check" class="landing__tab tab-active" role="tab" aria-selected="true" aria-controls="section-check" onclick="switchTab('check')">Cek Dokumen</button>
-                <button type="button" id="btn-scan" class="landing__tab" role="tab" aria-selected="false" aria-controls="section-scan" onclick="switchTab('scan')">Scan QR</button>
+                <button type="button" id="btn-scan" class="landing__tab" role="tab" aria-selected="false" aria-controls="scan" onclick="switchTab('scan')">Scan QR</button>
                 <button type="button" id="btn-staff" class="landing__tab" role="tab" aria-selected="false" aria-controls="section-staff" onclick="switchTab('staff')">Portal Staff</button>
             </div>
             <section id="section-check" class="landing__panel" role="tabpanel" aria-labelledby="btn-check">
@@ -42,6 +42,7 @@
                 <div class="scan-frame">
                     <div class="scan-inner">
                         <video id="reader" aria-label="Pratinjau kamera untuk memindai QR" muted playsinline hidden></video>
+                        <div id="qr-fallback" style="width:100%;min-width:0" data-qr-fallback hidden aria-label="Pratinjau kamera QR"></div>
                         <div id="scan-empty" class="scan-empty">
                             <span class="scan-empty__icon"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2h10a2 2 0 012 2v15a2 2 0 01-2 2H7a2 2 0 01-2-2V4a2 2 0 012-2z"/><path d="M9 6h6v9.5H9z"/><path d="M9 20h6"/></svg></span>
                             <p class="scan-empty__title">Request Camera Permissions</p>
@@ -70,15 +71,21 @@
         </div>
     </section>
 </main>
+<script src="{{ asset('assets/vendor/html5-qrcode.min.js') }}"></script>
 <script type="module">
     import { setupScanner } from "{{ asset('scan.mjs') }}";
     const panel = document.getElementById('scan');
     const form = document.getElementById('check');
     const video = panel.querySelector('video');
     const empty = document.getElementById('scan-empty');
-    setupScanner(panel, form);
-    const syncScanOverlay = () => { empty.hidden = !video.hidden; };
-    new MutationObserver(syncScanOverlay).observe(video, {attributes: true, attributeFilter: ['hidden']});
+    setupScanner(panel, form, {Html5Qrcode: window.Html5Qrcode});
+    const fallback = panel.querySelector('[data-qr-fallback]');
+    const syncScanOverlay = () => {
+        empty.hidden = !video.hidden || !fallback.hidden;
+        panel.querySelector('.scan-frame').classList.toggle('scanning', empty.hidden);
+    };
+    const observer = new MutationObserver(syncScanOverlay);
+    for (const target of [video, fallback]) observer.observe(target, {attributes: true, attributeFilter: ['hidden']});
     syncScanOverlay();
     function switchTab(name) {
         const panels = {check: document.getElementById('section-check'), scan: panel, staff: document.getElementById('section-staff')};
@@ -90,7 +97,7 @@
             document.getElementById('btn-' + key).classList.toggle('tab-active', active);
             document.getElementById('btn-' + key).setAttribute('aria-selected', active ? 'true' : 'false');
         }
-        if (name === 'scan') empty.hidden = !video.hidden;
+        if (name === 'scan') syncScanOverlay();
     }
     window.switchTab = switchTab;
     if (location.hash === '#scan') switchTab('scan');

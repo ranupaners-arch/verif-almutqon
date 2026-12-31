@@ -7,5 +7,10 @@ return Application::configure(basePath: dirname(__DIR__))
         require __DIR__.'/../routes/verification.php';
     })
     ->withMiddleware(function (Middleware $middleware): void {})
-    ->withExceptions(function (Exceptions $exceptions): void {})
+    ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash([
+            'password_lama', 'password_baru', 'password_saat_ini',
+            'konfirmasi_password', 'password_konfirmasi', 'new_password',
+        ]);
+    })
     ->create();

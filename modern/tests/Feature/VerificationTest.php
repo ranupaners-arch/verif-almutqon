@@ -179,6 +179,46 @@ final class VerificationTest extends TestCase
             ->assertDontSee('PILOT-INVOICE-NO-RECAP');
     }
 
+    public function test_staff_number_recap_keeps_all_documents_with_duplicate_numbers(): void
+    {
+        config(['staff.max_attempts'=>20]);
+        $this->withServerVariables(['REMOTE_ADDR'=>'198.51.100.78']);
+        $nip='PILOT-DUP-'.bin2hex(random_bytes(3));
+        $staff=(int)DB::table('staff')->insertGetId([
+            'nip'=>$nip,'nama_lengkap'=>'Duplicate Recap Pilot','jabatan'=>'Pengajar',
+            'email'=>$nip.'@example.test','role'=>'staff','is_active'=>1,
+            'password'=>password_hash('synthetic-password',PASSWORD_BCRYPT),
+        ]);
+        $suffix=bin2hex(random_bytes(3));
+        foreach (['PILOT-DUP-A-'.$suffix,'PILOT-DUP-B-'.$suffix] as $number) {
+            DB::table('dokumen')->insert([
+                'token'=>bin2hex(random_bytes(32)),
+                'verification_code'=>strtoupper(bin2hex(random_bytes(3))),
+                'nomor_urut'=>1,'jenis'=>'dokumen','no_surat'=>$number,
+                'perihal'=>'Synthetic duplicate number','penerima'=>'Test',
+                'tanggal_dokumen'=>'2026-12-30','penandatangan'=>'Recap Pilot',
+                'jabatan'=>'Pengajar','staff_id'=>$staff,'status'=>'active',
+            ]);
+        }
+        DB::table('dokumen')->insert([
+            'token'=>bin2hex(random_bytes(32)),
+            'verification_code'=>strtoupper(bin2hex(random_bytes(3))),
+            'jenis'=>'invoice','no_surat'=>'PILOT-DUP-INVOICE-'.$suffix,
+            'perihal'=>'Synthetic invoice','penerima'=>'Test',
+            'tanggal_dokumen'=>'2026-12-30','penandatangan'=>'Finance',
+            'jabatan'=>'Admin','staff_id'=>$staff,
+        ]);
+
+        $this->post('/staff.php',[
+            'nip'=>$nip,'password'=>'synthetic-password',
+        ])->assertRedirect(route('staff.dashboard'));
+
+        $response=$this->get('/rekap_nomor.php')->assertOk()
+            ->assertSeeInOrder(['PILOT-DUP-A-'.$suffix,'PILOT-DUP-B-'.$suffix])
+            ->assertDontSee('PILOT-DUP-INVOICE-'.$suffix);
+        $this->assertSame(2,substr_count($response->getContent(),'PILOT-DUP-A-'.$suffix)+substr_count($response->getContent(),'PILOT-DUP-B-'.$suffix));
+    }
+
     public function test_rate_limit_and_invalid_token(): void
     {
         config(['verification.max_attempts'=>1]);
