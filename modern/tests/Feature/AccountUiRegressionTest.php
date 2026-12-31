@@ -22,6 +22,9 @@ final class AccountUiRegressionTest extends TestCase
 
     public function test_profile_and_password_keep_legacy_controls_and_laravel_routes(): void
     {
+        // The legacy rate-limit suite deliberately fills the loopback bucket first.
+        // Give this independent UI fixture its own documentation-only address.
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.79']);
         config(['staff.recovery_enabled' => true]);
         $id = DB::table('staff')->insertGetId([
             'nip' => 'SYNTHETIC-ACCOUNT-'.bin2hex(random_bytes(3)),
