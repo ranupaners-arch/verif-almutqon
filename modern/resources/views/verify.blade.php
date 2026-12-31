@@ -4,9 +4,15 @@
 <form id="check" method="get" action="{{ route('verify') }}"><label for="code">Kode verifikasi 6 karakter</label><br><input id="code" name="code" maxlength="6" required pattern="[A-Za-z0-9]{6}"><button>Periksa</button></form>
 <section id="scan">
     <h2>Pindai QR</h2>
+    <p>Aktifkan kamera untuk pemindaian langsung, atau gunakan foto QR. Pemrosesan gambar berlangsung di perangkat.</p>
+    <div class="scan-controls">
+        <button type="button" data-scan-start>Aktifkan kamera</button>
+        <button type="button" data-scan-stop hidden disabled>Hentikan kamera</button>
+    </div>
+    <video aria-label="Pratinjau kamera untuk memindai QR" muted playsinline hidden></video>
     <p><label>Ambil foto QR <input type="file" accept="image/*" capture="environment" disabled></label></p>
     <p><label>Pilih gambar QR <input type="file" accept="image/*" disabled></label></p>
-    <p role="status">Jika pemindai tidak tersedia, masukkan kode secara manual.</p>
+    <p role="status">Pemindaian kamera dimulai setelah tombol diaktifkan.</p>
 </section>
 <script type="module">
     import { setupScanner } from "{{ asset('scan.mjs') }}";

@@ -19,13 +19,13 @@ Checkpoint: revision 29bed81c9fe7ac0e7f6a673e4ccbc27cca79111a, GitHub Actions ru
 
 ## Remaining production gates
 
-Staff management, profile, password change and a gated email recovery pilot are implemented. Invoice listing/deletion and filtered audit are implemented; the legacy invoice page has no edit/update action. Continuous camera scanning and exact visual parity remain pending. Test concurrency, file/storage reconciliation, rate-limit cleanup, authorization, accessibility and production-sized staging data before cutover.
+Staff management, profile, password change and a gated email recovery pilot are implemented. Invoice listing/deletion and filtered audit are implemented; the legacy invoice page has no edit/update action. Continuous camera QR scanning is implemented with an explicit start/stop control, local BarcodeDetector decoding, and fake-browser tests. It still needs secure-context, device, permission, static .mjs MIME and visual/mobile checks on staging. Test concurrency, file/storage reconciliation, rate-limit cleanup, authorization, accessibility and production-sized staging data before cutover.
 
 Preserve database IDs, existing public verification links, tokens, PDFs, staff links and the legacy APP_SECRET_KEY during actual deployment; staging must use test keys. Coordinate with the Almutqon migration ledger and its CUTOVER.md checklist. Obtain owner approval before production routing changes, rehearse backup/restore, and never run simultaneous conflicting legacy and Laravel writers. No live database, production server or secret was accessed by the pilot.
 
 ## QR photo pilot
 
-Open /index.php#scan in a secure browser supporting BarcodeDetector (qr_code) and image bitmap decoding. Capture a still or choose one image up to 12 MB. Decoding stays local. Only a six-character code or 64-digit hexadecimal token goes to the existing verification endpoint. Manual entry remains available. Test device support, camera permissions and static .mjs MIME handling on staging before rollout.
+Open /index.php#scan in a secure browser supporting BarcodeDetector (qr_code) and image bitmap decoding. Camera access begins only after choosing “Aktifkan kamera”; “Hentikan kamera”, page leave, page hide, errors and a valid QR all stop every media track. A still or chosen image up to 12 MB remains supported. Decode stays local and only the six-character code or 64-digit hexadecimal token goes to the existing verification endpoint. Manual entry remains available. Node’s offline fake-browser tests exercise start, failure, success and resource cleanup; real device permission and MIME behavior remain staging checks.
 
 ## Staff session pilot
 

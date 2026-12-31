@@ -21,7 +21,8 @@ final class VerificationTest extends TestCase
     {
         foreach (['/', '/index.php'] as $path) {
             $this->get($path)->assertOk()->assertSee('id="scan"', false)
-                ->assertSee('capture="environment"', false)->assertSee('scan.mjs')
+                ->assertSee('capture="environment"', false)->assertSee('data-scan-start', false)
+                ->assertSee('data-scan-stop', false)->assertSee('<video', false)->assertSee('scan.mjs')
                 ->assertSee('name="code"', false);
         }
     }

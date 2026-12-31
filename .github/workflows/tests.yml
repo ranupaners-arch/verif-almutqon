@@ -29,6 +29,9 @@ jobs:
       - name: Periksa sintaks PHP
         run: find app public tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
 
+      - name: Test scanner logic offline
+        run: node --test modern/tests/scan.test.mjs
+
       - name: Install Laravel pilot dependencies
         working-directory: modern
         run: composer install --no-interaction --prefer-dist
