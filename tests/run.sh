@@ -75,6 +75,7 @@ php "${ROOT}/tests/db_setup.php" init
 php "${ROOT}/app/Database/migrate.php"
 
 if [[ "${VERIF_TARGET:-legacy}" == modern ]]; then
+    export APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
     php -S "127.0.0.1:${APP_PORT}" -t "${ROOT}/modern/public" "${ROOT}/modern/public/index.php" >"${VERIF_TEST_APP_LOG:-/dev/null}" 2>&1 &
     PHP_PID=$!
     for _ in $(seq 1 30); do
