@@ -1,7 +1,7 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Verifikasi Al-Mutqon</title></head>
 <body style="font-family:system-ui;background:#f5f7f5;color:#17251d;margin:0;padding:24px"><main style="max-width:640px;margin:4vh auto;background:white;padding:24px;border:1px solid #dce4dc;border-radius:10px">
 <p style="color:#166534;font-weight:700">AL MUTQON · VERIF PILOT</p><h1>Validasi Dokumen</h1>
-<form id="check" method="get" action="{{ route('verify') }}"><label for="code">Kode verifikasi 6 karakter</label><br><input id="code" name="code" maxlength="6" required pattern="[A-Za-z0-9]{6}"><button>Periksa</button></form>
+<form id="check" method="get" action="./index.php"><label for="code">Kode verifikasi 6 karakter</label><br><input id="code" name="code" maxlength="6" required pattern="[A-Za-z0-9]{6}"><button>Periksa</button></form>
 <section id="scan">
     <h2>Pindai QR</h2>
     <p>Aktifkan kamera untuk pemindaian langsung, atau gunakan foto QR. Pemrosesan gambar berlangsung di perangkat.</p>
@@ -23,4 +23,4 @@
 @foreach(['no_surat'=>'Nomor dokumen','perihal'=>'Perihal','penerima'=>'Penerima','tanggal_dokumen'=>'Tanggal dokumen','penandatangan'=>'Penandatangan','jabatan'=>'Jabatan','verification_code'=>'Kode verifikasi'] as $key=>$label)
 <dt>{{ $label }}</dt><dd>{{ $result['document']->{$key} }}</dd>
 @endforeach</dl>@if($result['download'])<a href="{{ $result['download'] }}">Unduh PDF</a>@else<p>Untuk PDF, pindai QR pada dokumen asli.</p>@endif @endif
-<p><a id="staff" href="{{ route('staff.login') }}">Masuk sebagai staf</a></p></main></body></html>
+<p><a id="staff" href="./staff.php">Masuk sebagai staf</a></p></main></body></html>
