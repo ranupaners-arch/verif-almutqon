@@ -16,7 +16,7 @@
         <p><label>Kata sandi<br><input type="password" name="password" autocomplete="current-password" required></label></p>
         <button type="submit">Masuk</button>
     </form>
-    <p><a href="{{ route('staff.recovery') }}">Lupa password?</a></p>
+    @if (config('staff.recovery_enabled'))<p><a href="{{ request()->getSchemeAndHttpHost().rtrim(request()->getBasePath(), '/').'/lupa_password.php' }}">Lupa password?</a></p>@endif
 </main>
 </body>
 </html>
