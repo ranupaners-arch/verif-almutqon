@@ -56,10 +56,44 @@ final class StaffPortalController
             return $this->logout($request);
         }
         $stats = DB::table('dokumen')->selectRaw("
+            COALESCE(MAX(nomor_urut) FILTER (WHERE jenis = 'dokumen'), 0) AS last_num,
             COUNT(*) FILTER (WHERE jenis = 'dokumen') AS total,
             COUNT(*) FILTER (WHERE jenis = 'invoice') AS invoices,
-            COUNT(*) FILTER (WHERE jenis = 'dokumen' AND staff_id = ?) AS personal
+            COUNT(*) FILTER (WHERE jenis = 'dokumen' AND staff_id = ?) AS personal,
+            COUNT(*) FILTER (WHERE jenis = 'dokumen' AND status = 'active' AND (pdf_path IS NULL OR pdf_path = '')) AS missing_pdf,
+            COUNT(*) FILTER (WHERE status = 'revoked') AS revoked,
+            COUNT(*) FILTER (WHERE created_at::date = CURRENT_DATE) AS today
         ", [$staff->id])->first();
+
+        $operational = in_array($staff->role, ['admin', 'direktur'], true)
+            ? $stats
+            : (object) ['missing_pdf' => 0, 'revoked' => 0, 'today' => 0];
+
+        $staffSummary = [];
+        if ($staff->role === 'direktur') {
+            $staffSummary = DB::table('staff as s')
+                ->leftJoin('dokumen as d', 'd.staff_id', '=', 's.id')
+                ->where('s.is_active', 1)
+                ->groupBy('s.id', 's.nama_lengkap', 's.jabatan')
+                ->select('s.nama_lengkap', 's.jabatan')
+                ->selectRaw("SUM(CASE WHEN d.jenis = 'dokumen' THEN 1 ELSE 0 END) AS document_count")
+                ->selectRaw("SUM(CASE WHEN d.jenis = 'invoice' THEN 1 ELSE 0 END) AS invoice_count")
+                ->selectRaw('MAX(d.created_at) AS last_document_at')
+                ->orderByDesc('document_count')
+                ->orderByRaw('MAX(d.created_at) DESC NULLS LAST')
+                ->orderBy('s.nama_lengkap')
+                ->limit(6)
+                ->get();
+        }
+
+        $createdDocumentId = (int) $request->session()->get('created_document_id', 0);
+        $createdDocument = $createdDocumentId > 0
+            ? DB::table('dokumen')
+                ->where('id', $createdDocumentId)
+                ->where('staff_id', $staff->id)
+                ->where('jenis', 'dokumen')
+                ->first(['id', 'token', 'verification_code', 'no_surat'])
+            : null;
 
         $q=trim((string)$request->query('q',''));
         $status=$request->query('status','');
@@ -72,7 +106,7 @@ final class StaffPortalController
             ->orderByDesc('d.created_at')->orderByDesc('d.id')
             ->select('d.*',DB::raw("COALESCE(s.nama_lengkap, sa.display_name) AS staff_name"))
             ->paginate(10)->withQueryString();
-        return response()->view('staff.dashboard', compact('staff', 'stats','documents','q','status'))
+        return response()->view('staff.dashboard', compact('staff', 'stats', 'operational', 'staffSummary', 'createdDocument', 'documents', 'q', 'status'))
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -372,7 +406,7 @@ final class StaffPortalController
             $secret=(string)config('verification.secret');
             abort_if(strlen($secret)<32,503);
             try{
-                DB::transaction(function()use($input,$staff,$secret,$request):void{
+                $createdDocumentId=DB::transaction(function()use($input,$staff,$secret,$request):int{
                     DB::select('SELECT pg_advisory_xact_lock(7310001)');
                     if(DB::table('dokumen')->where('no_surat',trim($input['no_surat']))->exists())
                         throw \Illuminate\Validation\ValidationException::withMessages(['no_surat'=>'Nomor surat sudah terdaftar.']);
@@ -389,12 +423,13 @@ final class StaffPortalController
                         'penandatangan'=>$staff->nama_lengkap,'jabatan'=>trim($input['jabatan_ttd']),'staff_id'=>$staff->id,'status'=>'active']);
                     DB::table('activity_log')->insert(['staff_id'=>$staff->id,'system_actor_id'=>null,'action'=>'create_doc',
                         'dokumen_id'=>$id,'description'=>'Membuat dokumen: '.trim($input['no_surat']),'ip_address'=>$request->ip()??'unknown']);
+                    return (int) $id;
                 });
             }catch(\Illuminate\Database\QueryException $e){
                 if(str_contains($e->getMessage(),'dokumen_no_surat'))return back()->withErrors(['no_surat'=>'Nomor surat sudah terdaftar.']);
                 throw $e;
             }
-            return back()->with('success','Dokumen dan kode verifikasi berhasil dibuat.');
+            return back()->with('success','Dokumen dan kode verifikasi berhasil dibuat.')->with('created_document_id', $createdDocumentId);
         }
         $data=$request->validate(['doc_id'=>['required','integer','min:1'],'file_surat'=>['nullable','file']]);
         $doc=DB::table('dokumen')->where('id',$data['doc_id'])->where('jenis','dokumen')->first();

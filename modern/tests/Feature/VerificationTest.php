@@ -64,8 +64,8 @@ final class VerificationTest extends TestCase
             'penandatangan'=>'Finance','jabatan'=>'Admin','staff_id'=>$other]);
         try{
             $this->post('/staff.php',['nip'=>'PILOT-teacher','password'=>'synthetic-password'])->assertRedirect(route('staff.dashboard'));
-            $this->get('/dashboard.php')->assertOk()->assertSee('Riwayat dokumen')->assertSee('Buat dokumen baru')->assertSee('Unggah PDF');
-            $this->get('/data_invoice.php')->assertOk()->assertSee('Data invoice')->assertSee('Synthetic invoice');
+            $this->get('/dashboard.php')->assertOk()->assertSee('Riwayat Dokumen')->assertSee('Buat Dokumen Baru')->assertSee('Upload PDF')->assertSee('Dokumen Anda')->assertSee('Dashboard')->assertSee('Rekap Nomor')->assertSee('Data Invoice')->assertSee('Keluar');
+            $this->get('/data_invoice.php')->assertOk()->assertSee('Data Invoice')->assertSee('Synthetic invoice');
             $this->get('/audit_log.php')->assertForbidden();
             $this->post('/data_invoice.php',['doc_id'=>$invoice])->assertForbidden();
             $number='PILOT-CREATED-'.bin2hex(random_bytes(3));
@@ -74,6 +74,7 @@ final class VerificationTest extends TestCase
             $created=DB::table('dokumen')->where('no_surat',$number)->first();
             $this->assertNotNull($created);$this->assertSame((string)$teacher,(string)$created->staff_id);
             $this->assertSame(64,strlen($created->token));$this->assertSame(6,strlen($created->verification_code));
+            $this->get('/dashboard.php')->assertOk()->assertSee('QR Code Verifikasi')->assertSee($created->verification_code);
             $pdf=UploadedFile::fake()->createWithContent('pilot.pdf',"%PDF-1.4\\n%%EOF");
             $this->post('/dashboard.php',['action'=>'upload_pdf','doc_id'=>$mine,'file_surat'=>$pdf])->assertSessionHas('success');
             $this->assertNotNull(DB::table('dokumen')->where('id',$mine)->value('pdf_path'));
@@ -82,7 +83,7 @@ final class VerificationTest extends TestCase
             $this->post('/dashboard.php',['action'=>'revoke_document','doc_id'=>$mine])->assertForbidden();
             $this->post('/staff.php',['action'=>'logout'])->assertSessionMissing('staff_id');
             $this->post('/staff.php',['nip'=>'PILOT-admin','password'=>'synthetic-password'])->assertRedirect(route('staff.dashboard'));
-            $this->get('/audit_log.php')->assertOk()->assertSee('Jejak audit')->assertSee('create_doc');
+            $this->get('/audit_log.php')->assertOk()->assertSee('Jejak Audit')->assertSee('create_doc');
             $this->get('/manage_staff.php')->assertOk()->assertSee('Manajemen staf');
             $newNip='PILOT-NEW-'.bin2hex(random_bytes(3));
             $this->post('/manage_staff.php',['action'=>'add','nip'=>$newNip,'nama_lengkap'=>'Synthetic New Staff',
@@ -202,7 +203,7 @@ final class VerificationTest extends TestCase
         $this->get('/staff.php')->assertOk()->assertSee('name="nip"', false);
         $this->post('/staff.php', ['password'=>'wrong'] + $credentials)->assertSessionHasErrors('nip');
         $this->post('/staff.php', $credentials)->assertRedirect(route('staff.dashboard'));
-        $this->get('/dashboard.php')->assertOk()->assertSee('Pilot Staff')->assertSee('Dokumen saya');
+        $this->get('/dashboard.php')->assertOk()->assertSee('Pilot Staff')->assertSee('Dokumen Anda');
         $this->post('/staff.php', ['action'=>'logout'])->assertSessionMissing('staff_id');
         $this->post('/staff.php', $credentials)->assertRedirect(route('staff.dashboard'));
         DB::table('staff')->where('id', $id)->update(['is_active'=>0]);
